@@ -18,6 +18,14 @@
       "url": "https://github.com/felipemelchior/driftcheck5/releases/download/01.000.000/DriftCheck.elf"
     },
     {
+      "id": "gangouskhan-ps5-restart-dashboard",
+      "name": "ps5-restart-dashboard",
+      "description": "Remote dashboard recovery payload for PS5 Payload Manager",
+      "filename": "restart-dashboard-v0.1.0.elf",
+      "version": "0.1.0",
+      "url": "https://github.com/gangouskhan/ps5-restart-dashboard/releases/download/v0.1.0/restart-dashboard-v0.1.0.elf"
+    },
+    {
       "id": "notmaj0r-prosperomgr",
       "name": "ProsperoMgr",
       "description": "All-In-One manager for your PS5!",
