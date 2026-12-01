@@ -155,6 +155,25 @@
   #refreshBtn { min-width: 124px; }
   #runBtn { min-width: 172px; }
   [hidden] { display: none !important; }
+
+  /* Sorting, timers and the custom-order bar */
+  .list-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -2px 0 10px; font-size: .85rem; color: var(--muted); }
+  .list-toolbar .spacer { flex: 1; }
+  .list-toolbar label { display: inline-flex; align-items: center; gap: 8px; }
+  select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; font: inherit; }
+  select:focus { border-color: var(--accent); outline: none; }
+  .timers { font-variant-numeric: tabular-nums; }
+  .order-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 8px; font-size: .9rem;
+    background: rgba(59, 130, 246, .1); border: 1px solid rgba(59, 130, 246, .35); transition: opacity .3s; }
+  .order-bar .spacer { flex: 1; }
+  .order-bar.saved { background: rgba(34, 197, 94, .1); border-color: rgba(34, 197, 94, .35); }
+  .order-bar.fading { opacity: 0; }
+  #saveOrderBtn { min-width: 110px; }
+  button.drag-handle { background: transparent; border: 0; color: var(--muted); cursor: grab; padding: 4px 6px; font-size: 1.1rem; line-height: 1; touch-action: none; }
+  button.drag-handle:hover, button.drag-handle:focus-visible { color: var(--text); background: transparent; }
+  ul.repos li.dragging { background: var(--panel-2); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .45); position: relative; z-index: 1; }
+  body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+  .repo-dates { color: var(--muted); font-size: .8rem; margin-top: 2px; }
   details summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 12px; }
   details .row { margin-top: 10px; }
   @media (max-width: 520px) {
@@ -207,6 +226,26 @@
 
   <section id="trackedCard">
     <h2>Tracked GitHub repositories <span id="repoCount" class="badge">0</span><span class="spacer"></span><button id="refreshBtn" class="ghost small" type="button">Refresh list</button><button id="runBtn" class="ghost small" type="button" hidden title="Run the Action now: check every tracked GitHub repository for a new release and update payloads.json">Check for new releases</button><button id="openAddBtn" class="small" type="button">+ Add</button></h2>
+    <div class="list-toolbar">
+      <label>Sort by
+        <select id="sortSelect">
+          <option value="custom">Custom order</option>
+          <option value="name">Name</option>
+          <option value="owner">Creator</option>
+          <option value="added">Date added (newest first)</option>
+          <option value="released">Last release (newest first)</option>
+        </select>
+      </label>
+      <button id="useOrderBtn" class="ghost small" type="button" hidden>Save as custom order</button>
+      <span class="spacer"></span>
+      <span id="timers" class="timers"></span>
+    </div>
+    <div id="orderBar" class="order-bar" hidden>
+      <span id="orderBarText">Order changed. The Payload Manager shows payloads in this order once you save it.</span>
+      <span class="spacer"></span>
+      <button id="discardOrderBtn" class="ghost small" type="button">Discard</button>
+      <button id="saveOrderBtn" class="small" type="button">Save order</button>
+    </div>
     <div class="list-scroll">
       <ul id="repoList" class="repos"><li class="empty">Loading…</li></ul>
     </div>
@@ -288,7 +327,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -392,43 +431,75 @@
   }
 
   // ---------- repos/ folder state ----------
-  let files = [];   // { name, path, sha, owner, repo, key }
+  // files:  { name, path, sha, owner, repo, key, entry, ids }. `entry` identifies the row in
+  //         repos/order.json: "owner/repo" for owner__repo.txt files, "file:<name>" for manual files.
+  // repos/order.json: { "order": [{ "repo": "Owner/Repo", "added": ISO } | { "file": "name.txt", "added": ISO }] }
+  let files = [];
   let catalog = {};
+  let savedOrder = [];      // entry keys, in the saved custom order
+  let addedAt = {};         // entry key -> ISO date the GitHub repository was added (from order.json)
+  let workingOrder = null;  // entry keys while the user reorders without saving (null = no changes)
+  let hasPendingItems = false;
 
+  const ORDER_PATH = `${DIR}/order.json`;
   const fileNameFor = (owner, repo) => `${owner}__${repo}.txt`;
+  const entryOf = (f) => (f.key ? f.key : `file:${f.name.toLowerCase()}`);
+  const contentsPath = (path) => path.split('/').map(encodeURIComponent).join('/');
 
   async function fetchDir() {
     let data;
     try {
       data = await gh(`/repos/${target.owner}/${target.repo}/contents/${DIR}?ref=${BRANCH}`);
     } catch (e) {
-      if (e.status === 404) { files = []; return; }
+      if (e.status === 404) { files = []; savedOrder = []; addedAt = {}; return; }
       throw e;
     }
-    files = (Array.isArray(data) ? data : [])
+    data = Array.isArray(data) ? data : [];
+    const nextFiles = data
       .filter((f) => f.type === 'file' && /\.txt$/i.test(f.name))
       .map((f) => {
         const m = f.name.match(FILE_RE);
-        return {
+        const file = {
           name: f.name, path: f.path, sha: f.sha,
           owner: m ? m[1] : null, repo: m ? m[2] : null,
           key: m ? `${m[1]}/${m[2]}`.toLowerCase() : null,
           ids: m ? [`${m[1]}-${m[2]}`.toLowerCase()] : [],
         };
+        file.entry = entryOf(file);
+        return file;
       })
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
+    let nextOrder = [];
+    const nextAdded = {};
+    const jobs = [];
+    if (data.some((f) => f.path === ORDER_PATH)) {
+      jobs.push((async () => {
+        try {
+          const c = await gh(`/repos/${target.owner}/${target.repo}/contents/${ORDER_PATH}?ref=${BRANCH}`);
+          const doc = JSON.parse(b64decode(c.content));
+          for (const item of (doc && Array.isArray(doc.order)) ? doc.order : []) {
+            const key = item && item.repo ? String(item.repo).toLowerCase()
+              : item && item.file ? `file:${String(item.file).toLowerCase()}` : null;
+            if (!key || nextOrder.includes(key)) continue;
+            nextOrder.push(key);
+            if (item.added) nextAdded[key] = String(item.added);
+          }
+        } catch { nextOrder = []; /* broken order.json: fall back to file name order */ }
+      })());
+    }
     // Manual files can list several repositories: read them so their payloads aren't shown as removed.
-    await Promise.all(files.filter((f) => !f.key).map(async (f) => {
+    jobs.push(...nextFiles.filter((f) => !f.key).map(async (f) => {
       try {
-        const c = await gh(`/repos/${target.owner}/${target.repo}/contents/${f.path.split('/').map(encodeURIComponent).join('/')}?ref=${BRANCH}`);
-        const text = new TextDecoder().decode(Uint8Array.from(atob((c.content || '').replace(/\s/g, '')), (ch) => ch.charCodeAt(0)));
-        f.ids = text.split(/\r?\n/)
+        const c = await gh(`/repos/${target.owner}/${target.repo}/contents/${contentsPath(f.path)}?ref=${BRANCH}`);
+        f.ids = b64decode(c.content).split(/\r?\n/)
           .filter((l) => l.trim() && !l.trim().startsWith('#'))
           .map(parseRepo).filter(Boolean)
           .map((r) => `${r.owner}-${r.repo}`.toLowerCase());
       } catch { f.ids = null; }   // unknown contents
     }));
+    await Promise.all(jobs);
+    files = nextFiles; savedOrder = nextOrder; addedAt = nextAdded;
   }
 
   async function loadCatalog() {
@@ -440,14 +511,96 @@
     } catch { catalog = {}; }
   }
 
+  // ---------- "Added" dates for lists made before order.json existed ----------
+  // Asks GitHub when each file in repos/ was committed (once, cached in this browser); the dates are
+  // written into order.json on the next save. Only with a token: without one the API allows 60 requests/hour.
+  const guessKey = () => `ps5pl.added.${target.owner}/${target.repo}`.toLowerCase();
+  let guessed = null;
+  let guessing = false;
+  const addedOf = (f) => addedAt[f.entry] || (guessed && guessed[f.entry]) || '';
+
+  async function guessMissingDates() {
+    if (guessing || !hasToken() || !target.owner) return;
+    if (!guessed) { try { guessed = JSON.parse(store.get(guessKey()) || '{}') || {}; } catch { guessed = {}; } }
+    const missing = files.filter((f) => !addedOf(f));
+    if (!missing.length) return;
+    guessing = true;
+    try {
+      await mapLimit(missing, 4, async (f) => {
+        try {
+          const commits = await gh(`/repos/${target.owner}/${target.repo}/commits?path=${encodeURIComponent(f.path)}&sha=${BRANCH}&per_page=1`);
+          const c = commits && commits[0] && commits[0].commit;
+          const date = c && ((c.committer && c.committer.date) || (c.author && c.author.date));
+          guessed[f.entry] = date || 'unknown';
+        } catch {}
+      });
+      store.set(guessKey(), JSON.stringify(guessed));
+    } finally { guessing = false; }
+    if (!drag) renderList();
+  }
+
+  // ---------- Order and sorting ----------
+  const cmpText = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+  const validDate = (d) => (d && d !== 'unknown' ? d : '');
+  const cmpDateDesc = (a, b) => {
+    a = validDate(a); b = validDate(b);
+    if (a && b) return a < b ? 1 : a > b ? -1 : 0;
+    return a ? -1 : b ? 1 : 0;   // no date: last
+  };
+  const nameOf = (f) => f.repo || f.name;
+  const payloadOf = (f) => (f.key ? catalog[`${f.owner}-${f.repo}`.toLowerCase()] : null);
+  const releasedOf = (f) => (payloadOf(f) || {}).released || '';
+  const SORTS = {
+    name: (a, b) => cmpText(nameOf(a), nameOf(b)) || cmpText(a.owner || '', b.owner || ''),
+    owner: (a, b) => cmpText(a.owner || '~', b.owner || '~') || cmpText(nameOf(a), nameOf(b)),
+    added: (a, b) => cmpDateDesc(addedOf(a), addedOf(b)),
+    released: (a, b) => cmpDateDesc(releasedOf(a), releasedOf(b)),
+  };
+
+  let sortMode = store.get('ps5pl.sort');
+  if (!Object.keys(SORTS).includes(sortMode)) sortMode = 'custom';
+  $('sortSelect').value = sortMode;
+
+  // Files in custom order (the saved one, or the unsaved one being edited); anything not in it goes last.
+  function customOrdered(order = workingOrder || savedOrder) {
+    const pos = new Map(order.map((k, i) => [k, i]));
+    const at = (f) => (pos.has(f.entry) ? pos.get(f.entry) : Infinity);
+    return files.map((f, i) => ({ f, i }))
+      .sort((a, b) => (at(a.f) - at(b.f)) || (a.i - b.i))
+      .map((x) => x.f);
+  }
+  function viewOrdered() {
+    const list = customOrdered();
+    return sortMode === 'custom' ? list : list.slice().sort((a, b) => SORTS[sortMode](a, b) || 0);
+  }
+  const savedKeys = () => customOrdered(savedOrder).map((f) => f.entry);
+  const sameOrder = (a, b) => a.length === b.length && a.every((k, i) => k === b[i]);
+
+  // repos/order.json for the given files, plus optional new { repo, added } items at the end.
+  function orderJson(list, extra = []) {
+    const order = list.map((f) => {
+      const added = validDate(addedOf(f));
+      return { ...(f.key ? { repo: `${f.owner}/${f.repo}` } : { file: f.name }), ...(added ? { added } : {}) };
+    }).concat(extra);
+    return `${JSON.stringify({ order }, null, 2)}\n`;
+  }
+
+  const fmtDate = (iso) => {
+    const d = new Date(validDate(iso));
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
   function renderList() {
     const list = $('repoList');
     $('repoCount').textContent = files.length;
+    const canDrag = hasToken() && sortMode === 'custom';
 
     // Payloads still in payloads.json whose repository is no longer in repos/: removal is pending.
     const tracked = new Set(files.flatMap((f) => f.ids || []));
     const unknownFiles = files.some((f) => f.ids === null);
     const removed = unknownFiles ? [] : Object.entries(catalog).filter(([id]) => !tracked.has(id)).map(([, p]) => p);
+    hasPendingItems = removed.length > 0 || files.some((f) => f.key && !payloadOf(f));
+    renderOrderUi();
 
     if (!files.length && !removed.length) {
       list.innerHTML = '<li class="empty">No repositories tracked yet.</li>';
@@ -462,26 +615,175 @@
           <div class="repo-meta">Removed from the list. It disappears from payloads.json on the next Action run.</div></div>
       </li>`;
     }).join('');
-    list.innerHTML = removedHtml + files.map((f, i) => {
+    list.innerHTML = removedHtml + viewOrdered().map((f) => {
       let title, badge, meta;
+      const p = payloadOf(f);
+      const label = f.key ? `${f.owner}/${f.repo}` : f.name;
       if (f.key) {
-        const p = catalog[`${f.owner}-${f.repo}`.toLowerCase()];
-        title = `<a href="https://github.com/${esc(f.owner)}/${esc(f.repo)}" target="_blank" rel="noopener">${esc(f.owner)}/${esc(f.repo)}</a>`;
+        title = `<a href="https://github.com/${esc(f.owner)}/${esc(f.repo)}" target="_blank" rel="noopener">${esc(label)}</a>`;
         badge = p ? `<span class="badge ok">v${esc(p.version)}</span>` : '<span class="badge warn">pending</span>';
         meta = p
           ? `${esc(p.filename)}${p.description ? ' — ' + esc(p.description) : ''}`
           : 'Not in payloads.json yet (waiting for the Action, or no .elf/.bin release).';
       } else {
-        title = `<a href="${esc(repoUrl())}/blob/${BRANCH}/${esc(f.path)}" target="_blank" rel="noopener">${esc(f.name)}</a>`;
+        title = `<a href="${esc(repoUrl())}/blob/${BRANCH}/${esc(f.path)}" target="_blank" rel="noopener">${esc(label)}</a>`;
         badge = '<span class="badge">manual file</span>';
         meta = 'Custom file in repos/ — may list several repositories.';
       }
-      return `<li>
-        <div class="repo-info">${title}${badge}<div class="repo-meta">${meta}</div></div>
-        ${hasToken() ? `<button class="danger" data-remove="${i}">Remove</button>` : ''}
+      const dates = [
+        fmtDate(releasedOf(f)) && `Released ${fmtDate(releasedOf(f))}`,
+        fmtDate(addedOf(f)) && `Added ${fmtDate(addedOf(f))}`,
+      ].filter(Boolean).join(' · ');
+      return `<li data-entry="${esc(f.entry)}">
+        ${canDrag ? `<button class="drag-handle" type="button" aria-label="Move ${esc(label)} (drag, or use the arrow keys)" title="Drag to reorder">⋮⋮</button>` : ''}
+        <div class="repo-info">${title}${badge}<div class="repo-meta">${meta}</div>${dates ? `<div class="repo-dates">${dates}</div>` : ''}</div>
+        ${hasToken() ? `<button class="danger" data-remove="${esc(f.entry)}">Remove</button>` : ''}
       </li>`;
     }).join('');
   }
+
+  // ---------- Custom order: sort menu, "Save order" bar ----------
+  const ORDER_CHANGED = 'Order changed. Save it to use this order in the Payload Manager too.';
+  let orderBarTimer = null;
+
+  function renderOrderUi() {
+    $('useOrderBtn').hidden = !hasToken() || sortMode === 'custom' || files.length < 2;
+    const bar = $('orderBar');
+    if (workingOrder) {
+      clearTimeout(orderBarTimer);
+      bar.hidden = false;
+      bar.classList.remove('saved', 'fading');
+      $('orderBarText').textContent = ORDER_CHANGED;
+      $('saveOrderBtn').hidden = false;
+      $('discardOrderBtn').hidden = false;
+    } else if (!bar.classList.contains('saved')) {
+      bar.hidden = true;
+    }
+  }
+
+  $('sortSelect').addEventListener('change', () => {
+    sortMode = $('sortSelect').value;
+    store.set('ps5pl.sort', sortMode === 'custom' ? '' : sortMode);
+    renderList();
+  });
+
+  // Turns the current sorted view into the custom order (still needs "Save order").
+  $('useOrderBtn').addEventListener('click', () => {
+    const keys = viewOrdered().map((f) => f.entry);
+    sortMode = 'custom';
+    $('sortSelect').value = 'custom';
+    store.set('ps5pl.sort', '');
+    workingOrder = sameOrder(keys, savedKeys()) ? null : keys;
+    renderList();
+  });
+
+  $('discardOrderBtn').addEventListener('click', () => { workingOrder = null; renderList(); });
+
+  $('saveOrderBtn').addEventListener('click', async () => {
+    if (!workingOrder) return;
+    const btn = $('saveOrderBtn');
+    const discard = $('discardOrderBtn');
+    const bar = $('orderBar');
+    btn.disabled = true; discard.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const keys = workingOrder.slice();
+      await commitFiles([{ path: ORDER_PATH, content: orderJson(customOrdered(keys)) }], 'Reorder payloads');
+      for (const f of files) { const d = validDate(addedOf(f)); if (d) addedAt[f.entry] = d; }
+      savedOrder = keys;
+      workingOrder = null;
+      // Visual feedback: the bar turns green, then fades out.
+      bar.classList.add('saved');
+      $('orderBarText').textContent = 'Order saved ✓ The Payload Manager gets it after the next Action run (~1–2 min).';
+      btn.hidden = true; discard.hidden = true;
+      renderList();
+      scheduleAutoRefresh(true);
+      orderBarTimer = setTimeout(() => {
+        bar.classList.add('fading');
+        orderBarTimer = setTimeout(() => { bar.hidden = true; bar.classList.remove('saved', 'fading'); }, 350);
+      }, 2500);
+    } catch (e) {
+      showMsg($('listMsg'), 'err', `Could not save the order: ${apiErrorText(e)}`);
+    } finally {
+      btn.disabled = false; discard.disabled = false;
+      btn.textContent = 'Save order';
+    }
+  });
+
+  window.addEventListener('beforeunload', (ev) => {
+    if (workingOrder) { ev.preventDefault(); ev.returnValue = ''; }
+  });
+
+  // ---------- Drag to reorder (mouse and touch, through the ⋮⋮ handle) ----------
+  let drag = null;
+  const scroller = document.querySelector('#trackedCard .list-scroll');
+
+  function finishReorder(focusEntry) {
+    const keys = [...$('repoList').querySelectorAll('li[data-entry]')].map((li) => li.dataset.entry);
+    workingOrder = sameOrder(keys, savedKeys()) ? null : keys;
+    renderList();
+    if (focusEntry) {
+      const h = $('repoList').querySelector(`li[data-entry="${CSS.escape(focusEntry)}"] .drag-handle`);
+      if (h) h.focus();
+    }
+  }
+
+  $('repoList').addEventListener('pointerdown', (ev) => {
+    const handle = ev.target.closest('.drag-handle');
+    if (!handle || ev.button > 0) return;
+    ev.preventDefault();
+    handle.setPointerCapture(ev.pointerId);
+    drag = { li: handle.closest('li') };
+    drag.li.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+  });
+
+  $('repoList').addEventListener('pointermove', (ev) => {
+    if (!drag) return;
+    const { li } = drag;
+    // Move the row past whichever neighbour the pointer crossed the middle of.
+    let moved = true;
+    while (moved) {
+      moved = false;
+      const prev = li.previousElementSibling;
+      const next = li.nextElementSibling;
+      if (prev && prev.dataset.entry) {
+        const r = prev.getBoundingClientRect();
+        if (ev.clientY < r.top + r.height / 2) { prev.before(li); moved = true; continue; }
+      }
+      if (next && next.dataset.entry) {
+        const r = next.getBoundingClientRect();
+        if (ev.clientY > r.top + r.height / 2) { next.after(li); moved = true; }
+      }
+    }
+    // Scroll the list while dragging near its edges.
+    const box = scroller.getBoundingClientRect();
+    if (ev.clientY < box.top + 32) scroller.scrollTop -= 14;
+    else if (ev.clientY > box.bottom - 32) scroller.scrollTop += 14;
+  });
+
+  const endDrag = () => {
+    if (!drag) return;
+    const { li } = drag;
+    li.classList.remove('dragging');
+    document.body.classList.remove('is-dragging');
+    drag = null;
+    finishReorder(li.dataset.entry);
+  };
+  $('repoList').addEventListener('pointerup', endDrag);
+  $('repoList').addEventListener('pointercancel', endDrag);
+
+  // Keyboard: focus the ⋮⋮ handle and use the up/down arrows.
+  $('repoList').addEventListener('keydown', (ev) => {
+    const handle = ev.target.closest('.drag-handle');
+    if (!handle || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+    ev.preventDefault();
+    const li = handle.closest('li');
+    const sib = ev.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling;
+    if (!sib || !sib.dataset.entry) return;
+    if (ev.key === 'ArrowUp') sib.before(li); else sib.after(li);
+    finishReorder(li.dataset.entry);
+  });
 
   async function refresh() {
     const listMsg = $('listMsg');
@@ -489,16 +791,66 @@
       $('repoList').innerHTML = '<li class="empty">Set the repository owner under <a href="#" data-open-token>GitHub token → This GitHub repository</a>.</li>';
       return;
     }
-    checkAction();
     try {
-      await Promise.all([fetchDir(), loadCatalog()]);
+      await Promise.all([fetchDir(), loadCatalog(), checkAction()]);
       hideMsg(listMsg);
       renderList();
+      guessMissingDates();
     } catch (e) {
       $('repoList').innerHTML = '';
       showMsg(listMsg, 'err', `Could not read the ${DIR}/ folder: ${apiErrorText(e)}`);
     }
+    scheduleAutoRefresh();
   }
+
+  // ---------- Timers: auto-refresh and the next scheduled check ----------
+  // The list refreshes itself every 30 s while something is pending or the Action is running
+  // (only with a token: without one the API allows 60 requests/hour). The Action itself runs
+  // on the cron in update.yml, every 6 hours on the hour (UTC); GitHub often starts it a bit late.
+  const AUTO_REFRESH_MS = 30000;
+  const CRON_HOURS = 6;
+  let actionState = { active: null, running: false };
+  let nextAutoRefresh = 0;
+  let refreshing = false;
+
+  function scheduleAutoRefresh(force = false) {
+    const needed = hasToken() && (force || hasPendingItems || actionState.running);
+    nextAutoRefresh = needed ? Date.now() + AUTO_REFRESH_MS : 0;
+    renderTimers();
+  }
+
+  function nextCron(now = new Date()) {
+    const d = new Date(now);
+    d.setUTCMinutes(0, 0, 0);
+    d.setUTCHours((Math.floor(d.getUTCHours() / CRON_HOURS) + 1) * CRON_HOURS);
+    return d;
+  }
+  const fmtLeft = (ms) => {
+    const m = Math.max(0, Math.round(ms / 60000));
+    return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  };
+
+  function renderTimers() {
+    const parts = [];
+    if (nextAutoRefresh) {
+      const s = Math.max(0, Math.ceil((nextAutoRefresh - Date.now()) / 1000));
+      parts.push(`Auto-refresh in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    }
+    if (actionState.running) parts.push('Checking for new releases now…');
+    else if (actionState.active === false) parts.push('Automatic checks are off (Action disabled)');
+    else parts.push(`Next automatic check in ~${fmtLeft(nextCron() - Date.now())}`);
+    $('timers').textContent = parts.join(' · ');
+  }
+
+  setInterval(async () => {
+    if (nextAutoRefresh && Date.now() >= nextAutoRefresh && !drag && !refreshing && !document.hidden) {
+      nextAutoRefresh = 0;
+      refreshing = true;
+      $('repoList').classList.add('loading');
+      try { await refresh(); } finally { refreshing = false; $('repoList').classList.remove('loading'); }
+    }
+    renderTimers();
+  }, 1000);
 
   // ---------- Action health ----------
   // Without the Action nothing ever leaves "pending". Forks start with workflows disabled, and a
@@ -509,12 +861,15 @@
     const runOnce = `open <a href="${esc(actions)}" target="_blank" rel="noopener">Update payloads.json</a> and click <b>Run workflow</b> once`;
     try {
       const wf = await gh(`/repos/${target.owner}/${target.repo}/actions/workflows/${WORKFLOW}`);
+      actionState.active = wf.state === 'active';
       if (wf.state !== 'active') {
+        actionState.running = false;
         showMsg(msg, 'err', `<b>The Action that updates payloads.json is disabled</b> in this GitHub repository, so changes stay pending. Open the <a href="${esc(repoUrl())}/actions" target="_blank" rel="noopener">Actions tab</a>, enable workflows, then ${runOnce}.`);
         return;
       }
       const runs = await gh(`/repos/${target.owner}/${target.repo}/actions/workflows/${WORKFLOW}/runs?per_page=1`);
       const last = runs.workflow_runs && runs.workflow_runs[0];
+      actionState.running = !!last && last.status !== 'completed';
       if (!last) {
         showMsg(msg, 'info', `<b>The Action that updates payloads.json has never run.</b> To build it now, ${runOnce}.`);
       } else if (last.status === 'completed' && last.conclusion === 'failure') {
@@ -546,6 +901,8 @@
       });
       showMsg(msg, 'ok', `<b>Checking for new releases.</b> The Action is looking for new releases of every tracked GitHub repository; if anything changed, payloads.json is updated in ~1–2 min. <a href="${esc(repoUrl())}/actions/workflows/${WORKFLOW}" target="_blank" rel="noopener">View the run</a>.`);
       btn.textContent = 'Started ✓';
+      actionState.running = true;
+      scheduleAutoRefresh(true);
       setTimeout(() => { btn.textContent = 'Check for new releases'; btn.disabled = false; }, 2000);
       return;
     } catch (e) {
@@ -755,7 +1112,8 @@
     }
   });
 
-  // Writes all files in a single commit through the Git Data API.
+  // Writes all files in a single commit through the Git Data API. { path, content } creates or
+  // replaces a file; { path, remove: true } deletes it.
   async function commitFiles(entries, message) {
     const base = `/repos/${target.owner}/${target.repo}/git`;
     const post = (path, body, method = 'POST') => gh(base + path, {
@@ -766,7 +1124,9 @@
       const parent = await gh(`${base}/commits/${ref.object.sha}`);
       const tree = await post('/trees', {
         base_tree: parent.tree.sha,
-        tree: entries.map((e) => ({ path: e.path, mode: '100644', type: 'blob', content: e.content })),
+        tree: entries.map((e) => (e.remove
+          ? { path: e.path, mode: '100644', type: 'blob', sha: null }
+          : { path: e.path, mode: '100644', type: 'blob', content: e.content })),
       });
       const commit = await post('/commits', { message, tree: tree.sha, parents: [ref.object.sha] });
       try {
@@ -788,10 +1148,16 @@
       ? `Add ${names[0]}`
       : `Add ${list.length} repositories\n\n${names.map((n) => `- ${n}`).join('\n')}`;
     try {
-      await commitFiles(list.map((p) => ({
-        path: `${DIR}/${fileNameFor(p.owner, p.repo)}`,
-        content: `https://github.com/${p.owner}/${p.repo}\n`,
-      })), message);
+      // New GitHub repositories go to the end of the custom order (repos/order.json), in the same commit.
+      const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      const order = orderJson(customOrdered(savedOrder), list.map((p) => ({ repo: `${p.owner}/${p.repo}`, added: now })));
+      await commitFiles([
+        ...list.map((p) => ({
+          path: `${DIR}/${fileNameFor(p.owner, p.repo)}`,
+          content: `https://github.com/${p.owner}/${p.repo}\n`,
+        })),
+        { path: ORDER_PATH, content: order },
+      ], message);
       resetAddModal();
       $('addDialog').close();
       await refresh();
@@ -833,7 +1199,7 @@
   $('repoList').addEventListener('click', async (ev) => {
     const btn = ev.target.closest('button[data-remove]');
     if (!btn) return;
-    const f = files[Number(btn.dataset.remove)];
+    const f = files.find((x) => x.entry === btn.dataset.remove);
     if (!f) return;
     const label = f.key ? `${f.owner}/${f.repo}` : f.name;
     const msg = $('listMsg');
@@ -847,11 +1213,12 @@
     if (!confirmed) return;
     btn.disabled = true; btn.textContent = 'Removing…';
     try {
-      await gh(`/repos/${target.owner}/${target.repo}/contents/${f.path.split('/').map(encodeURIComponent).join('/')}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: `Remove ${label}`, sha: f.sha, branch: BRANCH }),
-      });
+      // Deletes the file and drops it from repos/order.json in one commit.
+      await commitFiles([
+        { path: f.path, remove: true },
+        { path: ORDER_PATH, content: orderJson(customOrdered(savedOrder).filter((x) => x !== f)) },
+      ], `Remove ${label}`);
+      if (workingOrder) workingOrder = workingOrder.filter((k) => k !== f.entry);
       await refresh();
       showMsg(msg, 'ok', `<b>${esc(label)}</b> removed. payloads.json will be regenerated by the Action.`);
     } catch (e) {

@@ -5,6 +5,9 @@ For each repository listed in repos/*.txt (one per line), query the GitHub API
 (/repos/{owner}/{repo} and /repos/{owner}/{repo}/releases/latest), take the
 first asset ending in .elf or .bin and build the catalog entry.
 
+Payloads follow the custom order saved in repos/order.json by the management
+page; anything not listed there goes last, in file name order.
+
 No external dependencies (standard library only).
 """
 
@@ -21,6 +24,7 @@ from pathlib import Path
 # CATALOG_ROOT lets the Action run a copy of this script fetched from the upstream repository.
 ROOT = Path(os.environ.get("CATALOG_ROOT") or Path(__file__).resolve().parent.parent)
 REPOS_DIR = ROOT / "repos"
+ORDER_FILE = REPOS_DIR / "order.json"
 OUTPUT_FILE = ROOT / "payloads.json"
 CATALOG_NAME = "Personal Repository"
 API = "https://api.github.com"
@@ -93,6 +97,8 @@ def build_entry(owner: str, repo: str) -> dict | None:
         "filename": asset["name"],
         "version": version,
         "url": asset["browser_download_url"],
+        # Not used by the Payload Manager: lets the management page sort by release date.
+        "released": release.get("published_at") or "",
     }
 
 
@@ -105,16 +111,37 @@ def load_previous() -> dict[str, dict]:
         return {}
 
 
+def load_order() -> dict[str, int]:
+    """Position of each entry in repos/order.json, keyed by "owner/repo" or "file:<name>" (lowercase)."""
+    try:
+        data = json.loads(ORDER_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except ValueError as e:
+        print(f"::warning::repos/order.json is not valid JSON ({e}); ignoring it")
+        return {}
+    order: dict[str, int] = {}
+    for i, item in enumerate(data.get("order", []) if isinstance(data, dict) else []):
+        if not isinstance(item, dict):
+            continue
+        if item.get("repo"):
+            order.setdefault(str(item["repo"]).lower(), i)
+        elif item.get("file"):
+            order.setdefault("file:" + str(item["file"]).lower(), i)
+    return order
+
+
 def main() -> int:
     previous = load_previous()
-    payloads: list[dict] = []
+    order = load_order()
+    payloads: list[tuple[int, int, dict]] = []   # (position in order.json, read order, entry)
     seen: set[str] = set()
 
-    lines: list[str] = []
+    lines: list[tuple[str, str]] = []   # (file name, line)
     for f in sorted(REPOS_DIR.glob("*.txt"), key=lambda x: x.name.lower()):
-        lines += f.read_text(encoding="utf-8").splitlines()
+        lines += [(f.name, line) for line in f.read_text(encoding="utf-8").splitlines()]
 
-    for line in lines:
+    for file_name, line in lines:
         parsed = parse_repo(line)
         if not parsed:
             continue
@@ -134,10 +161,12 @@ def main() -> int:
             entry = previous.get(key)
 
         if entry:
-            payloads.append(entry)
+            pos = order.get(f"{owner}/{repo}".lower(), order.get("file:" + file_name.lower(), len(order)))
+            payloads.append((pos, len(payloads), entry))
             print(f"OK  {owner}/{repo} -> {entry['filename']} ({entry['version']})")
 
-    catalog = {"name": CATALOG_NAME, "payloads": payloads}
+    payloads.sort(key=lambda x: (x[0], x[1]))
+    catalog = {"name": CATALOG_NAME, "payloads": [entry for _, _, entry in payloads]}
     new_text = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
     old_text = OUTPUT_FILE.read_text(encoding="utf-8") if OUTPUT_FILE.exists() else ""
 

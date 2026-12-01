@@ -41,6 +41,14 @@ Either way, the new payload shows up within a few minutes. The GitHub repository
 
 Your fork starts with the original list of tracked GitHub repositories. Remove the ones you don't want from the management page.
 
+## Ordering payloads
+
+New payloads go to the end of the list. To change the order, drag them by the **⋮⋮** handle on the management page and click **Save order**. The Payload Manager shows them in that order after the next Action run.
+
+**Sort by** can also show the list by name, creator, date added or last release. To make one of those your order, click **Save as custom order**, then **Save order**.
+
+The order is saved in `repos/order.json`, together with the date each GitHub repository was added. GitHub repositories missing from that file go last.
+
 ## Using it in the PS5 Payload Manager
 
 In the Payload Manager, add this URL as a repository:
