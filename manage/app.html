@@ -171,9 +171,12 @@
   #saveOrderBtn { min-width: 110px; }
   button.drag-handle { background: transparent; border: 0; color: var(--muted); cursor: grab; padding: 4px 6px; font-size: 1.1rem; line-height: 1; touch-action: none; }
   button.drag-handle:hover, button.drag-handle:focus-visible { color: var(--text); background: transparent; }
+  button.drag-handle:focus, button.drag-handle:focus-visible { outline: none; box-shadow: none; }
   ul.repos li.dragging { background: var(--panel-2); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, .45); position: relative; z-index: 1; }
   body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
   .repo-dates { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  .repo-info .by { color: var(--muted); margin-left: 6px; }
+  .repo-info .by a { font-weight: 400; }
   details summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 12px; }
   details .row { margin-top: 10px; }
   @media (max-width: 520px) {
@@ -327,7 +330,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -620,7 +623,7 @@
       const p = payloadOf(f);
       const label = f.key ? `${f.owner}/${f.repo}` : f.name;
       if (f.key) {
-        title = `<a href="https://github.com/${esc(f.owner)}/${esc(f.repo)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+        title = `<a href="https://github.com/${esc(f.owner)}/${esc(f.repo)}" target="_blank" rel="noopener">${esc(f.repo)}</a><span class="by">by <a href="https://github.com/${esc(f.owner)}" target="_blank" rel="noopener">${esc(f.owner)}</a></span>`;
         badge = p ? `<span class="badge ok">v${esc(p.version)}</span>` : '<span class="badge warn">pending</span>';
         meta = p
           ? `${esc(p.filename)}${p.description ? ' — ' + esc(p.description) : ''}`
@@ -768,7 +771,7 @@
     li.classList.remove('dragging');
     document.body.classList.remove('is-dragging');
     drag = null;
-    finishReorder(li.dataset.entry);
+    finishReorder();
   };
   $('repoList').addEventListener('pointerup', endDrag);
   $('repoList').addEventListener('pointercancel', endDrag);
