@@ -159,7 +159,8 @@
   /* Sorting, timers and the custom-order bar */
   .list-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -2px 0 10px; font-size: .85rem; color: var(--muted); }
   .list-toolbar .spacer { flex: 1; }
-  .list-toolbar label { display: inline-flex; align-items: center; gap: 8px; }
+  label.sort-by { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 400; color: var(--muted); }
+  label.sort-by select { padding: 4px 8px; }
   select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; font: inherit; }
   select:focus { border-color: var(--accent); outline: none; }
   .timers { font-variant-numeric: tabular-nums; }
@@ -228,17 +229,8 @@
   </section>
 
   <section id="trackedCard">
-    <h2>Tracked GitHub repositories <span id="repoCount" class="badge">0</span><span class="spacer"></span><button id="refreshBtn" class="ghost small" type="button">Refresh list</button><button id="runBtn" class="ghost small" type="button" hidden title="Run the Action now: check every tracked GitHub repository for a new release and update payloads.json">Check for new releases</button><button id="openAddBtn" class="small" type="button">+ Add</button></h2>
+    <h2>Tracked GitHub repositories <span id="repoCount" class="badge">0</span><span class="spacer"></span><label class="sort-by">Sort by <select id="sortSelect"><option value="custom">Custom order</option><option value="name">Name</option><option value="owner">Creator</option><option value="added">Date added (newest first)</option><option value="released">Last release (newest first)</option></select></label><button id="refreshBtn" class="ghost small" type="button">Refresh list</button><button id="runBtn" class="ghost small" type="button" hidden title="Run the Action now: check every tracked GitHub repository for a new release and update payloads.json">Check for new releases</button><button id="openAddBtn" class="small" type="button">+ Add</button></h2>
     <div class="list-toolbar">
-      <label>Sort by
-        <select id="sortSelect">
-          <option value="custom">Custom order</option>
-          <option value="name">Name</option>
-          <option value="owner">Creator</option>
-          <option value="added">Date added (newest first)</option>
-          <option value="released">Last release (newest first)</option>
-        </select>
-      </label>
       <button id="useOrderBtn" class="ghost small" type="button" hidden>Save as custom order</button>
       <span class="spacer"></span>
       <span id="timers" class="timers"></span>
@@ -330,7 +322,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.2.2';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
