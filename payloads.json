@@ -47,15 +47,6 @@
       "released": "2026-11-15T07:24:29Z"
     },
     {
-      "id": "rfarkv-ps5-dualsense-deadzone",
-      "name": "ps5-dualsense-deadzone",
-      "description": "Fork of Iziman127/ps5-dualsense-deadzone. DualSense stick deadzone filter for jailbroken PS5, adding anti-deadzone, per-game presets, on-screen notifications and a home-screen icon.",
-      "filename": "ps5-dualsense-deadzone.elf",
-      "version": "0.2",
-      "url": "https://github.com/rfarkv/ps5-dualsense-deadzone/releases/download/v0.2/ps5-dualsense-deadzone.elf",
-      "released": "2026-11-27T08:02:19Z"
-    },
-    {
       "id": "gangouskhan-ps5-restart-dashboard",
       "name": "ps5-restart-dashboard",
       "description": "Remote dashboard recovery payload for PS5 Payload Manager",
