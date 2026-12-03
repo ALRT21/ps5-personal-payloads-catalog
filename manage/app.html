@@ -34,7 +34,7 @@
      only its list scrolls. */
   #urlCard { margin-bottom: 20px; }
   #trackedCard { margin: 0; display: flex; flex-direction: column; }
-  .list-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  .list-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -12px; padding-right: 20px; }
 
   /* Modal (replaces the browser's confirm(), which can be blocked) */
   dialog.modal {
@@ -48,7 +48,7 @@
   /* Add modal: title, text field, Check and the footer stay put; only the results scroll. */
   dialog.modal.wide[open] { display: flex; flex-direction: column; overflow: hidden; }
   dialog.modal.wide > * { flex-shrink: 0; }
-  dialog.modal.wide > .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  dialog.modal.wide > .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -12px; padding-right: 20px; }
   dialog.modal h3 { margin: 0 0 8px; font-size: 1.05rem; }
   dialog.modal .modal-body:not(:empty) { margin-top: 16px; }
   dialog.modal .msg { margin: 12px 0 0; }
@@ -88,7 +88,19 @@
   ul.results li { padding: 10px 0; border-top: 1px solid var(--border); }
   ul.results li:first-child { border-top: 0; padding-top: 0; }
   li.removed .repo-info a { color: var(--muted); text-decoration: line-through; }
-  ul.results li.to-add { display: flex; align-items: center; gap: 12px; }
+  ul.results li.to-add { display: flex; align-items: center; gap: 10px; }
+  ul.results li.to-add label { display: flex; align-items: center; gap: 12px; cursor: pointer; flex: 1; min-width: 0; justify-content: space-between; }
+  ul.results li.to-add input[type=checkbox] { position: absolute; opacity: 0; pointer-events: none; }
+  ul.results li.to-add .pick { flex: none; border: 1px solid rgba(59,130,246,.6); color: var(--accent); background: rgba(59,130,246,.12); border-radius: 999px; padding: 3px 12px; font-size: .8rem; font-weight: 600; user-select: none; }
+  ul.results li.to-add .pick::before { content: '✓ Add'; }
+  ul.results li.to-add.unchecked .pick { border-color: var(--border); color: var(--muted); background: transparent; }
+  ul.results li.to-add.unchecked .pick::before { content: 'Skip'; }
+  ul.results li.to-add input:focus-visible + .repo-info + .pick { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul.results li.to-add label:hover .pick { filter: brightness(1.2); }
+  ul.results li.fixed { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  ul.results .pick.off { flex: none; border: 1px dashed var(--border); color: var(--muted); border-radius: 999px; padding: 3px 12px; font-size: .8rem; font-weight: 600; opacity: .55; cursor: not-allowed; user-select: none; }
+  ul.results li.fixed .repo-info > b, ul.results li.fixed .repo-info > .mono { opacity: .6; }
+  ul.results li.to-add.unchecked .repo-info { opacity: .5; }
   .badge.new { color: var(--accent); border-color: rgba(59, 130, 246, .5); }
   .badge.err { color: var(--err); border-color: rgba(239, 68, 68, .4); }
   input[readonly] { font-family: var(--mono); font-size: .9rem; }
@@ -295,11 +307,10 @@
 <dialog id="addDialog" class="modal wide" aria-labelledby="addTitle">
   <h3 id="addTitle">Add GitHub repositories</h3>
   <form id="checkForm">
-    <textarea id="repoInput" spellcheck="false" aria-label="GitHub repository URLs, one per line"
-      placeholder="One GitHub repository per line, e.g.&#10;https://github.com/user/repository&#10;user/another-repository"></textarea>
+    <textarea id="repoInput" spellcheck="false" autocomplete="off" aria-label="GitHub repository URLs, one per line"
+      placeholder="One GitHub repository URL per line, e.g.&#10;https://github.com/user/repository&#10;https://github.com/user/another-repository"></textarea>
     <div class="form-actions">
       <button type="submit" id="checkBtn">Check</button>
-      <span class="hint">Ctrl+Enter to check.</span>
     </div>
   </form>
   <div id="preview" class="modal-body"></div>
@@ -324,7 +335,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.3.1';
+  const APP_VERSION = '1.3.2';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -375,7 +386,8 @@
   });
 
   function parseRepo(text) {
-    const m = String(text).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[\/?#].*)?$/);
+    // Full GitHub URLs only (https://github.com/owner/repo, optionally followed by a path).
+    const m = String(text).trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[\/?#].*)?$/i);
     return m ? { owner: m[1], repo: m[2], key: `${m[1]}/${m[2]}`.toLowerCase() } : null;
   }
 
@@ -981,7 +993,7 @@
 
   // ---------- Check & add ----------
   let lastResults = [];   // results of the last Check (shown in the Add modal)
-  let pending = [];       // checked, valid and not discarded: { owner, repo, key }
+  let pending = [];       // valid results with their checkbox ticked: { owner, repo, key }
 
   async function mapLimit(items, limit, fn) {
     const out = new Array(items.length);
@@ -1020,7 +1032,7 @@
   const plural = (n) => `${n} ${n === 1 ? 'repository' : 'repositories'}`;
 
   function syncPending() {
-    pending = lastResults.filter((x) => x.status === 'ok').map((x) => x.repoRef);
+    pending = lastResults.filter((x) => x.status === 'ok' && x.selected).map((x) => x.repoRef);
   }
 
   function updateAddButton() {
@@ -1034,30 +1046,32 @@
   function renderResults() {
     const items = lastResults.map((x, i) => {
       if (x.status === 'invalid') {
-        return `<li><span class="mono">${esc(x.label)}</span><span class="badge err">invalid URL</span></li>`;
+        return `<li class="fixed"><div class="repo-info"><span class="mono">${esc(x.label)}</span><span class="badge err">invalid URL</span><div class="repo-meta">Use the full URL, like https://github.com/user/repository</div></div><span class="pick off" title="Can't be added">Skip</span></li>`;
       }
       if (x.status === 'err') {
-        return `<li><b>${esc(x.label)}</b><span class="badge err">skipped</span><div class="repo-meta">${x.text}</div></li>`;
+        return `<li class="fixed"><div class="repo-info"><b>${esc(x.label)}</b><span class="badge err">can't add</span><div class="repo-meta">${x.text}</div></div><span class="pick off" title="Can't be added">Skip</span></li>`;
       }
       if (x.status === 'dup') {
-        return `<li><b>${esc(x.label)}</b><span class="badge">already in the list</span></li>`;
+        return `<li class="fixed"><div class="repo-info"><b>${esc(x.label)}</b><span class="badge">already in the list</span></div><span class="pick off" title="Can't be added">Skip</span></li>`;
       }
-      return `<li class="to-add">
-        <div class="repo-info"><b>${esc(x.label)}</b><span class="badge new">to add · v${esc(x.version)}</span>
+      return `<li class="to-add${x.selected ? '' : ' unchecked'}"><label>
+        <input type="checkbox" data-pick="${i}"${x.selected ? ' checked' : ''} aria-label="Add ${esc(x.label)}">
+        <div class="repo-info"><b>${esc(x.label)}</b><span class="badge new">v${esc(x.version)}</span>
           <div class="repo-meta">${esc(x.asset)}${x.description ? ' — ' + esc(x.description) : ''}</div></div>
-        <button class="ghost small" type="button" data-discard="${i}">Discard</button>
-      </li>`;
+        <span class="pick" aria-hidden="true"></span>
+      </label></li>`;
     }).join('');
     $('preview').innerHTML = items ? `<ul class="results">${items}</ul>` : '';
     updateAddButton();
   }
 
-  $('preview').addEventListener('click', (ev) => {
-    const btn = ev.target.closest('button[data-discard]');
-    if (!btn) return;
-    lastResults.splice(Number(btn.dataset.discard), 1);
+  $('preview').addEventListener('change', (ev) => {
+    const box = ev.target.closest('input[data-pick]');
+    if (!box) return;
+    lastResults[Number(box.dataset.pick)].selected = box.checked;
+    box.closest('li').classList.toggle('unchecked', !box.checked);
     syncPending();
-    renderResults();
+    updateAddButton();
   });
 
   function resetAddModal() {
@@ -1069,12 +1083,13 @@
   }
 
   $('openAddBtn').addEventListener('click', () => {
-    hideMsg($('modalMsg'));
+    resetAddModal();
     updateAddButton();
     $('addDialog').showModal();
     $('repoInput').focus();
   });
   $('closeAddBtn').addEventListener('click', () => $('addDialog').close());
+  $('addDialog').addEventListener('close', resetAddModal);
   $('addBtn').addEventListener('click', () => addPending());
 
   $('repoInput').addEventListener('keydown', (ev) => {
@@ -1090,7 +1105,7 @@
     renderResults();
 
     const lines = $('repoInput').value.split(/[\r\n,]+/).map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) { showMsg(msg, 'err', 'Paste at least one repository URL.'); return; }
+    if (!lines.length) { showMsg(msg, 'err', 'Paste at least one GitHub repository URL.'); return; }
 
     // Parse and de-duplicate the input.
     const seen = new Set();
@@ -1113,6 +1128,7 @@
         if (x.status !== 'ok') continue;
         if (added.has(x.repoRef.key)) { x.status = 'dup'; continue; }
         added.add(x.repoRef.key);
+        x.selected = true;
       }
       lastResults = results;
       syncPending();
