@@ -104,6 +104,32 @@
       "last_update": "2026-12-02",
       "checksum": "69daa7acaa5bc70693d497d7573c0c245c7f34e9884427ae8d3a47608a6ee1ad",
       "details_url": "https://raw.githubusercontent.com/voidfnc/ps5apple/main/README.md"
+    },
+    {
+      "id": "drakmor-fan_target-fan_target_80c",
+      "name": "fan_target (80c)",
+      "description": "PS5 fan controller",
+      "filename": "fan_target_80c.elf",
+      "version": "0.1",
+      "url": "https://github.com/rfarkv/ps5-personal-payloads-catalog/releases/download/extracted-payloads/drakmor__fan_target__ccf2e709218f__fan_target_80c.elf",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/fan_target",
+      "last_update": "2026-08-04",
+      "checksum": "ccf2e709218f31cd9e6a0705c99646b8f030b877687df8377982a2f6ca10216e",
+      "details_url": "https://raw.githubusercontent.com/drakmor/fan_target/main/README.md"
+    },
+    {
+      "id": "drakmor-fan_target-fan_target_85c",
+      "name": "fan_target (85c)",
+      "description": "PS5 fan controller",
+      "filename": "fan_target_85c.elf",
+      "version": "0.1",
+      "url": "https://github.com/rfarkv/ps5-personal-payloads-catalog/releases/download/extracted-payloads/drakmor__fan_target__c37019c351c1__fan_target_85c.elf",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/fan_target",
+      "last_update": "2026-08-04",
+      "checksum": "c37019c351c1c5b05b43adbac29d85bfd25f8c0ab9d94371cacab1945d8e0fd0",
+      "details_url": "https://raw.githubusercontent.com/drakmor/fan_target/main/README.md"
     }
   ]
 }
