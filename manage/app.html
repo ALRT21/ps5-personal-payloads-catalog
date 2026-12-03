@@ -32,7 +32,12 @@
   /* One column: the URL card on top, the tracked card below it. The tracked card reaches down to
      the bottom of the screen with the same gap as the top of the page (fitTracked()); past that,
      only its list scrolls. */
-  #urlCard { margin-bottom: 20px; }
+  #urlCard { margin-bottom: 20px; padding: 16px 20px; }
+  #urlCard h2 { margin-bottom: 10px; }
+  #urlCard .row { flex-wrap: nowrap; gap: 0; }
+  #urlCard input { padding: 7px 12px; font-size: .85rem; border-radius: 8px 0 0 8px; border-right: 0; }
+  #urlCard #copyBtn { padding: 7px 16px; font-size: .85rem; border-radius: 0 8px 8px 0; }
+  #urlCard .hint { margin-top: 8px; font-size: .8rem; }
   #trackedCard { margin: 0; display: flex; flex-direction: column; }
   .list-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -12px; padding-right: 20px; }
 
@@ -125,6 +130,7 @@
   #repoList .subfiles { list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 2px solid var(--border); }
   #repoList .subfiles li { display: block; padding: 2px 0 2px 10px; border: 0; font-size: .8rem; color: var(--muted); }
   #repoList .subfiles .fname { font-family: var(--mono); color: var(--text); font-size: .8rem; }
+  #repoList .subfiles .badge { margin: 0 6px 0 8px; font-size: .7rem; padding: 0 7px; vertical-align: 1px; }
   #repoList .row-actions { display: flex; gap: 8px; align-items: center; flex: none; }
   .badge.files { color: var(--muted); }
   #repoList button.files-toggle { font: inherit; font-size: .72rem; line-height: 1.4; padding: 1px 8px; border-radius: 999px; background: transparent; border: 1px solid var(--border); color: var(--muted); cursor: pointer; margin-left: 8px; vertical-align: 1px; }
@@ -338,15 +344,13 @@
   <form id="checkForm">
     <textarea id="repoInput" spellcheck="false" autocomplete="off" aria-label="GitHub repository URLs, one per line"
       placeholder="One GitHub repository URL per line, e.g.&#10;https://github.com/user/repository&#10;https://github.com/user/another-repository"></textarea>
-    <div class="form-actions">
-      <button type="submit" id="checkBtn">Check</button>
-    </div>
   </form>
   <div id="preview" class="modal-body"></div>
   <div id="modalMsg" class="msg"></div>
   <div class="actions">
     <button type="button" class="ghost" id="closeAddBtn">Close</button>
-    <button type="button" id="addBtn" disabled>Add</button>
+    <button type="submit" id="checkBtn" form="checkForm">Check</button>
+    <button type="button" id="addBtn" hidden disabled>Add</button>
   </div>
 </dialog>
 
@@ -374,7 +378,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.5.2';
+  const APP_VERSION = '1.5.3';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -514,9 +518,12 @@
     const banner = $('modeBanner');
     $('runBtn').hidden = !hasToken();
     if (hasToken()) {
-      banner.className = 'msg show ok';
-      banner.innerHTML = `<b>Edit mode</b> — changes are written to <span class="mono">${esc(target.owner)}/${esc(target.repo)}</span> using the token saved in this browser.`;
+      // Edit mode needs no banner: the "Token saved" button already says it; it names the target on hover.
+      banner.className = 'msg';
+      banner.innerHTML = '';
+      $('openTokenBtn').title = `Changes are written to ${target.owner}/${target.repo} with the token saved in this browser`;
     } else {
+      $('openTokenBtn').title = '';
       banner.className = 'msg show info';
       banner.innerHTML = `<b>Read-only mode.</b> To add or remove payloads, <a href="#" data-open-token>set your GitHub token</a>.
         You only need to do it once in this browser.
@@ -783,7 +790,7 @@
           const open = expandedFiles.has(f.key);
           badge = `<button type="button" class="files-toggle" data-expand="${esc(f.key)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} the files">${ps.length} ${ps.length === 1 ? 'file' : 'files'}<span class="chev" aria-hidden="true">▸</span></button>`;
           meta = esc(ps[0].description || '');
-          sub = `<ul class="subfiles"${open ? '' : ' hidden'}>${ps.map((x) => `<li><span class="fname">${esc(x.filename)}</span> · ${esc(vLabel(x.version))}${
+          sub = `<ul class="subfiles"${open ? '' : ' hidden'}>${ps.map((x) => `<li><span class="fname">${esc(x.filename)}</span><span class="badge ok">${esc(vLabel(x.version))}</span>${
             x.checksum ? ` · SHA-256 <button type="button" class="checksum" data-copy="${esc(x.checksum)}" title="${esc(x.checksum)} (click to copy)">${esc(x.checksum.slice(0, 12))}…</button>` : ''}</li>`).join('')}</ul>`;
         }
       } else {
@@ -1227,6 +1234,10 @@
     btn.textContent = !n ? 'Add' : payloads === n ? `Add ${plural(n)}`
       : `Add ${payloads} payloads from ${plural(n)}`;
     btn.disabled = !n || !hasToken();
+    // Before a check only Check shows; after it, Add is the main button and Check checks again.
+    const checked = !!$('preview').children.length;
+    btn.hidden = !checked;
+    $('checkBtn').classList.toggle('ghost', checked);
     if (n && !hasToken()) showMsg($('modalMsg'), 'info', 'Set your GitHub token first: <a href="#" data-open-token>open token settings</a>.');
   }
 
