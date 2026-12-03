@@ -8,7 +8,11 @@
       "filename": "App_Title_v0.2.17.elf",
       "version": "0.2.17",
       "url": "https://github.com/porhe911/App-Title/releases/download/v0.2.17/App_Title_v0.2.17.elf",
-      "released": "2026-11-25T19:14:11Z"
+      "author": "porhe911",
+      "source": "https://github.com/porhe911/App-Title",
+      "last_update": "2026-11-25",
+      "checksum": "b16392c6f53398f053bddf01026bde723aff46fe285e7ca616a819de4dc2f7cf",
+      "details_url": "https://raw.githubusercontent.com/porhe911/App-Title/main/README.md"
     },
     {
       "id": "tsuramatsu1-apr-emu-updater",
@@ -17,7 +21,11 @@
       "filename": "apr_emu_updater_v2.0.6.elf",
       "version": "2.0.6",
       "url": "https://github.com/tsuramatsu1/apr-emu-updater/releases/download/v2.0.6/apr_emu_updater_v2.0.6.elf",
-      "released": "2026-08-29T09:54:19Z"
+      "author": "tsuramatsu1",
+      "source": "https://github.com/tsuramatsu1/apr-emu-updater",
+      "last_update": "2026-08-29",
+      "checksum": "4f04464283a6a551883e40e36b59134ecad0e38ecbb7ea89cbec3f91a3bd9122",
+      "details_url": "https://raw.githubusercontent.com/tsuramatsu1/apr-emu-updater/main/README.md"
     },
     {
       "id": "felipemelchior-driftcheck5",
@@ -26,7 +34,11 @@
       "filename": "DriftCheck.elf",
       "version": "01.000.000",
       "url": "https://github.com/felipemelchior/driftcheck5/releases/download/01.000.000/DriftCheck.elf",
-      "released": "2026-10-10T18:59:54Z"
+      "author": "felipemelchior",
+      "source": "https://github.com/felipemelchior/driftcheck5",
+      "last_update": "2026-10-10",
+      "checksum": "99f14fd628d0be27e981cc45781ef067c6ae8e640706e4c2cc273edf87de01fb",
+      "details_url": "https://raw.githubusercontent.com/felipemelchior/driftcheck5/main/README.md"
     },
     {
       "id": "stonedmodder-prospero-menu",
@@ -35,7 +47,11 @@
       "filename": "ProsperoMenu.elf",
       "version": "1.1.0",
       "url": "https://github.com/StonedModder/Prospero-Menu/releases/download/v1.1.0/ProsperoMenu.elf",
-      "released": "2026-10-17T20:13:58Z"
+      "author": "StonedModder",
+      "source": "https://github.com/StonedModder/Prospero-Menu",
+      "last_update": "2026-10-17",
+      "checksum": "1164262193931eb99cb61cd8e6414db9ff2d2cee93c74f523c5ebafae933c43e",
+      "details_url": "https://raw.githubusercontent.com/StonedModder/Prospero-Menu/main/README.md"
     },
     {
       "id": "notmaj0r-prosperomgr",
@@ -44,7 +60,11 @@
       "filename": "ProsperoMgr.elf",
       "version": "1.2.1",
       "url": "https://github.com/notmaj0r/ProsperoMgr/releases/download/v1.2.1/ProsperoMgr.elf",
-      "released": "2026-11-15T07:24:29Z"
+      "author": "notmaj0r",
+      "source": "https://github.com/notmaj0r/ProsperoMgr",
+      "last_update": "2026-11-15",
+      "checksum": "f9240e53ac5f035b36fb6eca2845dd49827eddfb133d1bbb2810b1a025db9c5b",
+      "details_url": "https://raw.githubusercontent.com/notmaj0r/ProsperoMgr/main/README.md"
     },
     {
       "id": "gangouskhan-ps5-restart-dashboard",
@@ -53,7 +73,11 @@
       "filename": "restart-dashboard-v0.1.0.elf",
       "version": "0.1.0",
       "url": "https://github.com/gangouskhan/ps5-restart-dashboard/releases/download/v0.1.0/restart-dashboard-v0.1.0.elf",
-      "released": "2026-11-29T01:32:03Z"
+      "author": "gangouskhan",
+      "source": "https://github.com/gangouskhan/ps5-restart-dashboard",
+      "last_update": "2026-11-29",
+      "checksum": "733da8137d703ef49e1da94f670eb9bb5bbe2e12df3d8b7ddcc13bd526bbef51",
+      "details_url": "https://raw.githubusercontent.com/gangouskhan/ps5-restart-dashboard/main/README.md"
     },
     {
       "id": "atreus04-gg-ps5tailscale",
@@ -62,7 +86,11 @@
       "filename": "ps5tailscale-v1.0.3.elf",
       "version": "1.0.3-beta",
       "url": "https://github.com/atreus04-GG/ps5tailscale/releases/download/v1.0.3-beta/ps5tailscale-v1.0.3.elf",
-      "released": "2026-10-08T01:26:07Z"
+      "author": "atreus04-GG",
+      "source": "https://github.com/atreus04-GG/ps5tailscale",
+      "last_update": "2026-10-08",
+      "checksum": "ecfbb8fb8bdc0047f196753e3562d249087f8fcdeaa283a778c56ef75ca3a956",
+      "details_url": "https://raw.githubusercontent.com/atreus04-GG/ps5tailscale/main/README.md"
     }
   ]
 }
