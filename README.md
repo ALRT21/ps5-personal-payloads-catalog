@@ -4,7 +4,7 @@
 
 Your own **payload repository** for the **PS5 Payload Manager (`pldmgr`)**. In this README, "payload repository" always means the `payloads.json` file you add to the Payload Manager. "GitHub repository" always means a project on GitHub.
 
-You choose which GitHub repositories to track, and a GitHub Action keeps `payloads.json` pointing to the latest `.elf`/`.bin` release of each one. The PS5 Payload Manager then shows the new versions, so you can update your payloads directly on the PS5. There is no need to download files or copy them over by hand.
+You choose which GitHub repositories to track, and a GitHub Action keeps `payloads.json` pointing to the latest release of each one (`.elf`/`.bin` files, or the ones inside a `.zip`). The PS5 Payload Manager then shows the new versions, so you can update your payloads directly on the PS5. There is no need to download files or copy them over by hand.
 
 ## Quick start
 
@@ -22,7 +22,7 @@ That's it. New releases now show up in the Payload Manager on their own.
 ## How it works
 
 - `repos/` lists the GitHub repositories you track, one file per GitHub repository.
-- Every 6 hours, and whenever `repos/` changes, a GitHub Action checks the latest release of each one, takes its `.elf` or `.bin` file and rebuilds `payloads.json`.
+- Every 6 hours, and whenever `repos/` changes, a GitHub Action checks the latest release of each one, takes the `.elf`/`.bin` files you chose and rebuilds `payloads.json`.
 - GitHub Pages serves `payloads.json` and the management page.
 
 You never edit `payloads.json` yourself. It is filled in automatically with each GitHub repository's information: name, description, author, file name, version, release date, download link, SHA-256 checksum (so the Payload Manager can verify the download) and a link to its README.
@@ -31,13 +31,15 @@ You never edit `payloads.json` yourself. It is filled in automatically with each
 
 ### Using the page
 
-Click **+ Add**, paste one or more GitHub repository URLs (one per line), click **Check**, then **Add**. All of them are saved in a single commit. The page needs a saved [GitHub token](#github-token); without one it is read-only.
+Click **+ Add**, paste one or more GitHub repository URLs (one per line) and click **Check**. Each GitHub repository shows its version and the file types it will download (`.elf`, `.bin`, `.zip`), with an **Add**/**Skip** tag to leave out the ones you don't want. Click **Add** to save them all in a single commit. The page needs a saved [GitHub token](#github-token); without one it is read-only.
 
 ### Releases with several files
 
 Some releases ship more than one `.elf`/`.bin` file (separate tools, variants of the same payload, or a mirror of many payloads). After **Check**, pick the files you want with their **Add**/**Skip** tags; each one becomes its own payload in the Payload Manager. To change the choice later, click **Files** next to the GitHub repository in the list.
 
-Each file gets its own version (from its file name when it has one, otherwise from the release), and a new release that leaves a file unchanged doesn't offer it as an update.
+Each file gets its own version (from its file name when it has one, otherwise from the release), and a new release that leaves a file unchanged doesn't offer it as an update. In the list, the GitHub repository shows **N files ▸**; click it to see each file with its version and checksum.
+
+Variants named like `fan_target_70c.elf` show up as **fan_target (70c)** in the Payload Manager, since it would otherwise cut the end of the name and show them all as "fan_target".
 
 ### Releases that only ship a `.zip`
 
@@ -55,7 +57,7 @@ Create a file in the `repos/` folder (for example `owner__repo.txt`) containing 
 
 To publish several files of a release, add them after `#`, separated by commas. `*` stands for any text, such as the version: `https://github.com/owner/repo#tool_*.elf,helper.elf`. Without that, only the release's first `.elf`/`.bin` is published. Files inside a `.zip` are written as `zip/file`, for example `#fan-target*.zip/fan_target_70c.elf`.
 
-Either way, the new payload shows up within a few minutes. The GitHub repository needs a release with a `.elf` or `.bin` file. If payloads stay **pending** (or **pending removal**), the Action isn't running: the page shows a warning at the top when it is disabled or its last run failed.
+Either way, the new payload shows up within a few minutes. The GitHub repository needs a release with a `.elf`, `.bin` or `.zip` file. If payloads stay **pending** (or **pending removal**), the Action isn't running: the page shows a warning at the top when it is disabled or its last run failed.
 
 Your fork starts with the original list of tracked GitHub repositories. Remove the ones you don't want from the management page.
 
@@ -75,7 +77,7 @@ In the Payload Manager, add this URL as a repository:
 https://YOUR-USER.github.io/ps5-personal-payloads-catalog/payloads.json
 ```
 
-The management page also shows this URL with a **Copy** button. Whenever a tracked GitHub repository publishes a new release, the payload repository is updated automatically within 6 hours, and the Payload Manager will offer the new version. To update it right away, click **Check for new releases** on the management page.
+The management page shows this URL at the top, with a **Copy** button. Whenever a tracked GitHub repository publishes a new release, the payload repository is updated automatically within 6 hours, and the Payload Manager will offer the new version. To update it right away, click **Check for new releases** on the management page.
 
 ## GitHub token
 
@@ -102,4 +104,4 @@ You only enter it once per browser. It stays saved there until it expires or you
 
 Either way, everything runs in your own browser and your own GitHub repository. With `upstream`, only the code is loaded from there: your token, your list and your commits never go to that GitHub repository.
 
-To switch, open the management page, click **Set GitHub token** (or **Token saved**) and choose under **Code source**, or edit `config.json` directly. It takes effect after the next Pages deploy (about a minute).
+To switch, open the management page, click **Set GitHub token** (or **Change**, next to **Token saved**) and choose under **Code source**, or edit `config.json` directly. It takes effect after the next Pages deploy (about a minute).
