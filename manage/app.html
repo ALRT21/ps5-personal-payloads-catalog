@@ -137,6 +137,8 @@
   #repoList .subfiles .badge { margin: 0 6px 0 8px; font-size: .7rem; padding: 0 7px; vertical-align: 1px; }
   #repoList .row-actions { display: flex; gap: 8px; align-items: center; flex: none; }
   .badge.files { color: var(--muted); }
+  .badge.types { color: var(--muted); font-family: var(--mono); text-transform: lowercase; }
+  .badge.types[hidden] { display: none; }
   #repoList button.files-toggle { font: inherit; font-size: .72rem; line-height: 1.4; padding: 1px 8px; border-radius: 999px; background: transparent; border: 1px solid var(--border); color: var(--muted); cursor: pointer; margin-left: 8px; vertical-align: 1px; }
   #repoList button.files-toggle:hover { color: var(--text); border-color: var(--muted); }
   #repoList button.files-toggle .chev { display: inline-block; margin-left: 4px; transition: transform .15s; }
@@ -399,7 +401,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.6.2';
+  const APP_VERSION = '1.6.3';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -467,6 +469,10 @@
   // Release files: each one is saved as a name pattern that survives new versions, by replacing the
   // release tag (or something that looks like a version) in the file name with *.
   const VERSION_RE = /(v?\d+(?:\.\d+)+[0-9A-Za-z.+-]*|(?<![A-Za-z])[vV]\d+[0-9A-Za-z.+-]*|\d{6,})(?=\.(?:elf|bin|zip)$)/;
+  // The file types that will be downloaded, shown as a small tag next to the version: ".elf", ".elf .bin", ".zip".
+  const typesOf = (names) => [...new Set(names.map((n) => (String(n).match(/\.[A-Za-z0-9]+$/) || [''])[0].toLowerCase()).filter(Boolean))].sort();
+  const typesTag = (names) => { const t = typesOf(names); return `<span class="badge types"${t.length ? '' : ' hidden'}>${esc(t.join(' '))}</span>`; };
+
   const reEscape = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function selectorFor(name, tag) {
     const t = String(tag || '');
@@ -800,7 +806,8 @@
         title = `<a href="https://github.com/${esc(f.owner)}/${esc(f.repo)}" target="_blank" rel="noopener">${esc(f.repo)}</a><span class="by">by <a href="https://github.com/${esc(f.owner)}" target="_blank" rel="noopener">${esc(f.owner)}</a></span>`;
         if (!ps.length && waitsForChoice(f)) {
           const z = zipIndex[f.key];
-          badge = '<span class="badge choose">choose files to activate</span>';
+          const inner = typesOf(z.files || []);
+          badge = `<span class="badge types">.zip${inner.length ? ' → ' + esc(inner.join(' ')) : ''}</span><span class="badge choose">choose files to activate</span>`;
           meta = `${esc(z.zip)} has ${(z.files || []).length} files. Click <b>Files</b> to choose which ones to activate.`;
         } else if (!ps.length && zipSelectors(f).length && !zipOnlyListed(f)) {
           badge = '<span class="badge warn">activating…</span>';
@@ -812,11 +819,11 @@
           badge = '<span class="badge warn">pending</span>';
           meta = 'Not in payloads.json yet (waiting for the Action, or no .elf/.bin release).';
         } else if (p) {
-          badge = `<span class="badge ok">${esc(vLabel(p.version))}</span>`;
+          badge = `${typesTag([p.filename])}<span class="badge ok">${esc(vLabel(p.version))}</span>`;
           meta = `${esc(p.filename)}${p.description ? ' — ' + esc(p.description) : ''}`;
         } else {
           const open = expandedFiles.has(f.key);
-          badge = `<button type="button" class="files-toggle" data-expand="${esc(f.key)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} the files">${ps.length} ${ps.length === 1 ? 'file' : 'files'}<span class="chev" aria-hidden="true">▸</span></button>`;
+          badge = `${typesTag(ps.map((x) => x.filename))}<button type="button" class="files-toggle" data-expand="${esc(f.key)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} the files">${ps.length} ${ps.length === 1 ? 'file' : 'files'}<span class="chev" aria-hidden="true">▸</span></button>`;
           meta = esc(ps[0].description || '');
           sub = `<ul class="subfiles"${open ? '' : ' hidden'}>${ps.map((x) => `<li><span class="fname">${esc(x.filename)}</span><span class="badge ok">${esc(vLabel(x.version))}</span>${
             x.checksum ? ` · SHA-256 <button type="button" class="checksum" data-copy="${esc(x.checksum)}" title="${esc(x.checksum)} (click to copy)">${esc(x.checksum.slice(0, 12))}…</button>` : ''}</li>`).join('')}</ul>`;
@@ -1275,7 +1282,7 @@
   function groupHtml(id, label, version, meta, choices, note = '') {
     const n = choices.filter((c) => c.selected).length;
     const many = choices.length > 8;
-    return `<li class="group" data-group="${id}"><div class="group-head"><div class="repo-info"><b>${esc(label)}</b><span class="badge new">${esc(version)}</span>
+    return `<li class="group" data-group="${id}"><div class="group-head"><div class="repo-info"><b>${esc(label)}</b>${typesTag(choices.filter((c) => c.selected).map((c) => c.name))}<span class="badge new">${esc(version)}</span>
         <div class="repo-meta">${meta}</div></div><span class="count">${n} of ${choices.length} files</span></div>
       ${note ? `<div class="group-note">${note}</div>` : ''}
       ${many ? `<div class="files-tools"><input type="search" placeholder="Filter files…" data-filter="${id}" aria-label="Filter files">
@@ -1292,6 +1299,8 @@
       const list = choicesOf(id);
       const el = container.querySelector(`li[data-group="${id}"] .count`);
       if (list && el) el.textContent = `${list.filter((c) => c.selected).length} of ${list.length} files`;
+      const tag = container.querySelector(`li[data-group="${id}"] .badge.types`);
+      if (list && tag) tag.outerHTML = typesTag(list.filter((c) => c.selected).map((c) => c.name));
     };
     container.addEventListener('change', (ev) => {
       const box = ev.target.closest('input[data-pick]');
@@ -1337,7 +1346,7 @@
       if (x.files) return groupHtml(i, x.label, vLabel(x.version), esc(x.description || ''), x.files);
       return `<li class="to-add${x.selected ? '' : ' unchecked'}"><label>
         <input type="checkbox" data-pick="${i}"${x.selected ? ' checked' : ''} aria-label="Add ${esc(x.label)}">
-        <div class="repo-info"><b>${esc(x.label)}</b><span class="badge new">${esc(vLabel(x.version))}</span>
+        <div class="repo-info"><b>${esc(x.label)}</b>${typesTag([x.zip || x.asset])}<span class="badge new">${esc(vLabel(x.version))}</span>
           <div class="repo-meta">${x.zip
             ? `${esc(x.zip)}: after it's added, the Action reads the .zip and you choose which files to activate.`
             : `${esc(x.asset)}${x.description ? ' — ' + esc(x.description) : ''}`}</div></div>
