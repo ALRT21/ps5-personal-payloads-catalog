@@ -32,12 +32,16 @@
   /* One column: the URL card on top, the tracked card below it. The tracked card reaches down to
      the bottom of the screen with the same gap as the top of the page (fitTracked()); past that,
      only its list scrolls. */
-  #urlCard { margin-bottom: 20px; padding: 16px 20px; }
-  #urlCard h2 { margin-bottom: 10px; }
-  #urlCard .row { flex-wrap: nowrap; gap: 0; }
-  #urlCard input { padding: 7px 12px; font-size: .85rem; border-radius: 8px 0 0 8px; border-right: 0; }
-  #urlCard #copyBtn { padding: 7px 16px; font-size: .85rem; border-radius: 0 8px 8px 0; }
-  #urlCard .hint { margin-top: 8px; font-size: .8rem; }
+  /* One slim bar: the payloads.json URL to paste into the Payload Manager, its links, and the token. */
+  #urlCard { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; padding: 8px 10px 8px 14px; }
+  #urlCard .lbl { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  #urlCard .url { display: flex; flex: 1 1 380px; min-width: 0; }
+  #urlCard input { flex: 1; min-width: 0; padding: 5px 10px; font-size: .8rem; border-right: 0; }
+  #urlCard #copyBtn { padding: 5px 12px; font-size: .8rem; }
+  #urlCard .links { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+  #urlCard .sep { width: 1px; align-self: stretch; background: var(--border); }
+  #urlCard .tok { display: inline-flex; align-items: center; gap: 10px; font-size: .82rem; white-space: nowrap; }
+  #urlCard .tok-state[hidden] { display: none; }
   #trackedCard { margin: 0; display: flex; flex-direction: column; }
   .list-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -12px; padding-right: 20px; }
 
@@ -271,7 +275,6 @@
       <h1>PS5 Personal Payloads Catalog</h1>
       <p>Personal payload repository for the PS5 Payload Manager (<span class="mono">pldmgr</span>).</p>
     </div>
-    <button id="openTokenBtn" class="small token-btn" type="button">Set GitHub token</button>
   </header>
 
   <div id="modeBanner" class="msg show info"></div>
@@ -285,12 +288,14 @@
   </div>
 
   <section id="urlCard">
-    <h2>Payload repository URL</h2>
-    <div class="row">
-      <input id="catalogUrl" readonly aria-label="payloads.json URL">
+    <span class="lbl" title="Paste this URL into the PS5 Payload Manager">pldmgr URL</span>
+    <div class="url">
+      <input id="catalogUrl" readonly aria-label="payloads.json URL to paste into the PS5 Payload Manager" title="Paste this URL into the PS5 Payload Manager">
       <button id="copyBtn">Copy</button>
     </div>
-    <p class="hint">Paste this URL into the PS5 Payload Manager. <a id="viewJson" target="_blank" rel="noopener">View payloads.json</a> · <a id="actionsLink" target="_blank" rel="noopener">View GitHub Actions</a></p>
+    <span class="links"><a id="viewJson" target="_blank" rel="noopener">payloads.json</a> · <a id="actionsLink" target="_blank" rel="noopener">Actions</a></span>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="tok"><span id="tokenState" class="tok-state" hidden><span class="dot-ok"></span>Token saved</span><button id="openTokenBtn" class="small" type="button">Set GitHub token</button></span>
   </section>
 
   <section id="trackedCard">
@@ -394,7 +399,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.6.1';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -534,12 +539,11 @@
     const banner = $('modeBanner');
     $('runBtn').hidden = !hasToken();
     if (hasToken()) {
-      // Edit mode needs no banner: the "Token saved" button already says it; it names the target on hover.
+      // Edit mode needs no banner: "Token saved" in the URL bar already says it; it names the target on hover.
       banner.className = 'msg';
       banner.innerHTML = '';
-      $('openTokenBtn').title = `Changes are written to ${target.owner}/${target.repo} with the token saved in this browser`;
+      $('tokenState').title = `Changes are written to ${target.owner}/${target.repo} with the token saved in this browser`;
     } else {
-      $('openTokenBtn').title = '';
       banner.className = 'msg show info';
       banner.innerHTML = `<b>Read-only mode.</b> To add or remove payloads, <a href="#" data-open-token>set your GitHub token</a>.
         You only need to do it once in this browser.
@@ -1163,8 +1167,9 @@
     $('ownerInput').value = target.owner;
     $('repoNameInput').value = target.repo;
     $('originHint').textContent = location.origin;
-    $('openTokenBtn').innerHTML = hasToken() ? '<span class="dot-ok"></span>Token saved' : 'Set GitHub token';
-    $('openTokenBtn').className = hasToken() ? 'ghost small token-btn' : 'small token-btn';
+    $('tokenState').hidden = !hasToken();
+    $('openTokenBtn').textContent = hasToken() ? 'Change' : 'Set GitHub token';
+    $('openTokenBtn').className = hasToken() ? 'ghost small' : 'small';
     $('clearTokenBtn').disabled = !hasToken();
     renderSource();
     $('tokenInput').placeholder = hasToken() ? 'Token saved ✓ (paste another to replace)' : 'github_pat_…';
