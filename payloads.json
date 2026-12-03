@@ -107,7 +107,7 @@
     },
     {
       "id": "drakmor-fan_target-fan_target_80c",
-      "name": "fan_target_80c",
+      "name": "fan_target (80c)",
       "description": "PS5 fan controller",
       "filename": "fan_target_80c.elf",
       "version": "0.1",
@@ -120,7 +120,7 @@
     },
     {
       "id": "drakmor-fan_target-fan_target_85c",
-      "name": "fan_target_85c",
+      "name": "fan_target (85c)",
       "description": "PS5 fan controller",
       "filename": "fan_target_85c.elf",
       "version": "0.1",
