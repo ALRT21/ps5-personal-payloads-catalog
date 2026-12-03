@@ -80,6 +80,32 @@
       "details_url": "https://raw.githubusercontent.com/atreus04-GG/ps5tailscale/main/README.md"
     },
     {
+      "id": "drakmor-fan_target-fan_target_80c",
+      "name": "fan_target (80c)",
+      "description": "PS5 fan controller",
+      "filename": "fan_target_80c.elf",
+      "version": "0.1",
+      "url": "https://github.com/rfarkv/ps5-personal-payloads-catalog/releases/download/extracted-payloads/drakmor__fan_target__ccf2e709218f__fan_target_80c.elf",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/fan_target",
+      "last_update": "2026-08-04",
+      "checksum": "ccf2e709218f31cd9e6a0705c99646b8f030b877687df8377982a2f6ca10216e",
+      "details_url": "https://raw.githubusercontent.com/drakmor/fan_target/main/README.md"
+    },
+    {
+      "id": "drakmor-fan_target-fan_target_85c",
+      "name": "fan_target (85c)",
+      "description": "PS5 fan controller",
+      "filename": "fan_target_85c.elf",
+      "version": "0.1",
+      "url": "https://github.com/rfarkv/ps5-personal-payloads-catalog/releases/download/extracted-payloads/drakmor__fan_target__c37019c351c1__fan_target_85c.elf",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/fan_target",
+      "last_update": "2026-08-04",
+      "checksum": "c37019c351c1c5b05b43adbac29d85bfd25f8c0ab9d94371cacab1945d8e0fd0",
+      "details_url": "https://raw.githubusercontent.com/drakmor/fan_target/main/README.md"
+    },
+    {
       "id": "voidfnc-ps5apple-amunmount",
       "name": "amunmount",
       "description": "Apple Music on a PSN-signed-out PS5 — a homebrew payload that patches the on-console app so your own Apple ID and paid subscription work.",
