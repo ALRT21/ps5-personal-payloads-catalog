@@ -102,6 +102,31 @@
   ul.results li.fixed .repo-info > b, ul.results li.fixed .repo-info > .mono { opacity: .6; }
   ul.results li.to-add.unchecked .repo-info { opacity: .5; }
   .badge.new { color: var(--accent); border-color: rgba(59, 130, 246, .5); }
+  /* Releases with several .elf/.bin files: one Add/Skip tag per file */
+  ul.results li.group { display: block; }
+  .group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .group-head .count { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  ul.files { list-style: none; margin: 8px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); }
+  ul.results ul.files li { padding: 6px 0 6px 10px; border-top: 0; }
+  ul.results ul.files li:first-child { padding-top: 6px; }
+  ul.results ul.files li[hidden] { display: none; }
+  ul.files .fname { font-family: var(--mono); font-size: .85rem; word-break: break-all; }
+  ul.files .repo-meta { font-size: .78rem; }
+  ul.files.scroll { max-height: 230px; overflow-y: auto; }
+  .files-tools { display: flex; gap: 10px; align-items: center; margin: 8px 0 0 16px; flex-wrap: wrap; }
+  .files-tools input { padding: 5px 9px; font-size: .82rem; width: 220px; }
+  button.linkish { background: none; border: 0; padding: 0; color: var(--accent); font-size: .8rem; font-weight: 400; cursor: pointer; }
+  button.linkish:hover { background: none; text-decoration: underline; }
+  .group-note { margin: 8px 0 0 16px; font-size: .8rem; color: var(--warn); }
+  #filesBody ul.results li.to-add .pick::before { content: '✓ Active'; }
+  #filesBody ul.results li.to-add.unchecked .pick::before { content: 'Inactive'; }
+  .badge.choose { color: var(--warn); border-color: rgba(245, 158, 11, .5); }
+  #repoList button.attention { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #repoList .subfiles { list-style: none; margin: 6px 0 2px; padding: 0 0 0 12px; border-left: 2px solid var(--border); }
+  #repoList .subfiles li { display: block; padding: 2px 0 2px 10px; border: 0; font-size: .8rem; color: var(--muted); }
+  #repoList .subfiles .fname { font-family: var(--mono); color: var(--text); font-size: .8rem; }
+  #repoList .row-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+  .badge.files { color: var(--muted); }
   .badge.err { color: var(--err); border-color: rgba(239, 68, 68, .4); }
   input[readonly] { font-family: var(--mono); font-size: .9rem; }
   button {
@@ -321,6 +346,16 @@
   </div>
 </dialog>
 
+<dialog id="filesDialog" class="modal wide" aria-labelledby="filesTitle">
+  <h3 id="filesTitle">Files</h3>
+  <div id="filesBody" class="modal-body"></div>
+  <div id="filesMsg" class="msg"></div>
+  <div class="actions">
+    <button type="button" class="ghost" id="closeFilesBtn">Close</button>
+    <button type="button" id="saveFilesBtn" disabled>Save</button>
+  </div>
+</dialog>
+
 <dialog id="confirmDialog" class="modal" aria-labelledby="confirmTitle">
   <form method="dialog">
     <h3 id="confirmTitle"></h3>
@@ -335,7 +370,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.3.2';
+  const APP_VERSION = '1.5.0';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -391,6 +426,52 @@
     return m ? { owner: m[1], repo: m[2], key: `${m[1]}/${m[2]}`.toLowerCase() } : null;
   }
 
+  // A line of a repos/*.txt file: a GitHub URL or owner/repo, optionally followed by "#" and the
+  // release files to publish, as comma-separated name patterns (* = any text, such as the version).
+  function parseLine(text) {
+    const m = String(text).trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[\/?][^#]*)?(?:#(.*))?$/i);
+    if (!m) return null;
+    const selectors = (m[3] || '').split(',').map((x) => x.trim()).filter(Boolean);
+    return { owner: m[1], repo: m[2], key: `${m[1]}/${m[2]}`.toLowerCase(), selectors };
+  }
+
+  // Release files: each one is saved as a name pattern that survives new versions, by replacing the
+  // release tag (or something that looks like a version) in the file name with *.
+  const VERSION_RE = /(v?\d+(?:\.\d+)+[0-9A-Za-z.+-]*|(?<![A-Za-z])[vV]\d+[0-9A-Za-z.+-]*|\d{6,})(?=\.(?:elf|bin|zip)$)/;
+  const reEscape = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function selectorFor(name, tag) {
+    const t = String(tag || '');
+    for (const v of [t, t.replace(/^[vV](?=\d)/, '')]) {
+      if (!v || !/\d/.test(v)) continue;
+      const m = name.match(new RegExp(`(^|[^A-Za-z0-9])(${reEscape(v)})(?![A-Za-z0-9])`, 'i'));
+      if (m) { const at = m.index + m[1].length; return (name.slice(0, at) + '*' + name.slice(at + v.length)).replace(/[,#]/g, '*'); }
+    }
+    return name.replace(VERSION_RE, '*').replace(/[,#]/g, '*');
+  }
+  const globRe = (pattern) => new RegExp(`^${pattern.split('*').map(reEscape).join('(.*)')}$`, 'i');
+  const tagVersion = (tag) => String(tag || '').replace(/^[vV](?=\d)/, '');
+  // "v1.2" for versions, the text as is for anything else (a tag like "payloads-mirror").
+  const vLabel = (v) => (/^\d/.test(String(v)) ? `v${v}` : String(v));
+  function fileVersion(name, pattern, tag) {
+    const m = globRe(pattern).exec(name);
+    const v = m && m[1];
+    return v && /^v?\d/i.test(v) ? v.replace(/^[vV]/, '') : tagVersion(tag);
+  }
+  // { name, pattern, version, selected } for each .elf/.bin of a release. Without saved selectors, all
+  // files start selected when there are up to 5, otherwise only the first one.
+  function fileChoices(names, tag, selectors, prefix = '') {
+    const out = [];
+    const seen = new Set();
+    for (const name of names) {
+      const pattern = prefix + selectorFor(name, tag);
+      if (seen.has(pattern.toLowerCase())) continue;
+      seen.add(pattern.toLowerCase());
+      const selected = selectors ? selectors.some((x) => globRe(x).test(prefix + name)) : (names.length <= 5 || !out.length);
+      out.push({ name, pattern, version: fileVersion(name, pattern.slice(prefix.length), tag), selected });
+    }
+    return out;
+  }
+
   async function gh(path, opts = {}) {
     const token = store.get(LS.token);
     const headers = { Accept: 'application/vnd.github+json', ...(opts.headers || {}) };
@@ -440,7 +521,7 @@
   }
 
   // ---------- repos/ folder state ----------
-  // files:  { name, path, sha, owner, repo, key, entry, ids }. `entry` identifies the row in
+  // files:  { name, path, sha, owner, repo, key, entry, keys }. `entry` identifies the row in
   //         repos/order.json: "owner/repo" for owner__repo.txt files, "file:<name>" for manual files.
   // repos/order.json: { "order": [{ "repo": "Owner/Repo", "added": ISO } | { "file": "name.txt", "added": ISO }] }
   let files = [];
@@ -449,6 +530,37 @@
   let addedAt = {};         // entry key -> ISO date the GitHub repository was added (from order.json)
   let workingOrder = null;  // entry keys while the user reorders without saving (null = no changes)
   let hasPendingItems = false;
+  // .zip releases: the Action lists their contents in the description of this GitHub repository's
+  // "extracted-payloads" release: { "owner/repo": { tag, zip, files, others } }.
+  let zipIndex = {};
+  const HOST_TAG = 'extracted-payloads';
+  const selectorCache = new Map();   // "path@sha" -> file patterns saved in that repos/*.txt
+  const zipSelectors = (f) => (f.selectors || []).filter((x) => x.includes('/'));
+
+  async function loadZipIndex() {
+    try {
+      const r = await gh(`/repos/${target.owner}/${target.repo}/releases/tags/${HOST_TAG}`);
+      const m = String(r.body || '').match(/```json\s*(\{[\s\S]*\})\s*```/);
+      zipIndex = m ? (JSON.parse(m[1]).zips || {}) : {};
+    } catch { zipIndex = {}; }
+  }
+
+  // Reads the file patterns of the GitHub repositories that have nothing in payloads.json yet,
+  // to tell a .zip waiting for the Action (or for a choice) from an ordinary pending one.
+  async function loadPendingSelectors() {
+    const todo = files.filter((f) => f.key && !payloadsOf(f).length);
+    await mapLimit(todo, 4, async (f) => {
+      const id = `${f.path}@${f.sha}`;
+      if (!selectorCache.has(id)) {
+        try {
+          const c = await gh(`/repos/${target.owner}/${target.repo}/contents/${contentsPath(f.path)}?ref=${BRANCH}`);
+          const line = b64decode(c.content).split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) || '';
+          selectorCache.set(id, (parseLine(line) || { selectors: [] }).selectors);
+        } catch { selectorCache.set(id, []); }
+      }
+      f.selectors = selectorCache.get(id);
+    });
+  }
 
   const ORDER_PATH = `${DIR}/order.json`;
   const fileNameFor = (owner, repo) => `${owner}__${repo}.txt`;
@@ -472,7 +584,7 @@
           name: f.name, path: f.path, sha: f.sha,
           owner: m ? m[1] : null, repo: m ? m[2] : null,
           key: m ? `${m[1]}/${m[2]}`.toLowerCase() : null,
-          ids: m ? [`${m[1]}-${m[2]}`.toLowerCase()] : [],
+          keys: m ? [`${m[1]}/${m[2]}`.toLowerCase()] : [],
         };
         file.entry = entryOf(file);
         return file;
@@ -501,11 +613,11 @@
     jobs.push(...nextFiles.filter((f) => !f.key).map(async (f) => {
       try {
         const c = await gh(`/repos/${target.owner}/${target.repo}/contents/${contentsPath(f.path)}?ref=${BRANCH}`);
-        f.ids = b64decode(c.content).split(/\r?\n/)
+        f.keys = b64decode(c.content).split(/\r?\n/)
           .filter((l) => l.trim() && !l.trim().startsWith('#'))
-          .map(parseRepo).filter(Boolean)
-          .map((r) => `${r.owner}-${r.repo}`.toLowerCase());
-      } catch { f.ids = null; }   // unknown contents
+          .map(parseLine).filter(Boolean)
+          .map((r) => r.key);
+      } catch { f.keys = null; }   // unknown contents
     }));
     await Promise.all(jobs);
     files = nextFiles; savedOrder = nextOrder; addedAt = nextAdded;
@@ -557,8 +669,15 @@
     return a ? -1 : b ? 1 : 0;   // no date: last
   };
   const nameOf = (f) => f.repo || f.name;
-  const payloadOf = (f) => (f.key ? catalog[`${f.owner}-${f.repo}`.toLowerCase()] : null);
-  const releasedOf = (f) => (payloadOf(f) || {}).last_update || '';
+  // The GitHub repository of a payloads.json entry: its source field, or the download URL of older entries.
+  const ghRef = (url) => {
+    const m = String(url || '').match(/^https:\/\/github\.com\/([^/]+)\/([^/#?]+)/i);
+    return m ? { owner: m[1], repo: m[2], key: `${m[1]}/${m[2]}`.toLowerCase() } : null;
+  };
+  const payloadRef = (p) => ghRef(p.source) || ghRef(p.url);
+  // A GitHub repository can publish several files, each one its own payload.
+  const payloadsOf = (f) => (f.key ? Object.values(catalog).filter((p) => (payloadRef(p) || {}).key === f.key) : []);
+  const releasedOf = (f) => payloadsOf(f).map((p) => p.last_update || '').sort().pop() || '';
   const SORTS = {
     name: (a, b) => cmpText(nameOf(a), nameOf(b)) || cmpText(a.owner || '', b.owner || ''),
     owner: (a, b) => cmpText(a.owner || '~', b.owner || '~') || cmpText(nameOf(a), nameOf(b)),
@@ -607,10 +726,12 @@
     const canDrag = hasToken() && sortMode === 'custom';
 
     // Payloads still in payloads.json whose repository is no longer in repos/: removal is pending.
-    const tracked = new Set(files.flatMap((f) => f.ids || []));
-    const unknownFiles = files.some((f) => f.ids === null);
-    const removed = unknownFiles ? [] : Object.entries(catalog).filter(([id]) => !tracked.has(id)).map(([, p]) => p);
-    hasPendingItems = removed.length > 0 || files.some((f) => f.key && !payloadOf(f));
+    const tracked = new Set(files.flatMap((f) => f.keys || []));
+    const unknownFiles = files.some((f) => f.keys === null);
+    const removed = unknownFiles ? [] : Object.values(catalog).filter((p) => !tracked.has((payloadRef(p) || {}).key));
+    // A .zip whose contents are listed but with no file chosen yet waits for the user, not the Action.
+    const waitsForChoice = (f) => zipSelectors(f).length && zipIndex[f.key];
+    hasPendingItems = removed.length > 0 || files.some((f) => f.key && !payloadsOf(f).length && !waitsForChoice(f));
     renderOrderUi();
 
     if (!files.length && !removed.length) {
@@ -618,24 +739,42 @@
       return;
     }
     const removedHtml = removed.map((p) => {
-      const m = String(p.url || '').match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\//);
-      const name = m ? `${m[1]}/${m[2]}` : (p.name || p.id);
-      const href = m ? `https://github.com/${m[1]}/${m[2]}` : '#';
+      const r = payloadRef(p);
+      const name = r ? `${r.owner}/${r.repo}` : (p.name || p.id);
+      const href = r ? `https://github.com/${r.owner}/${r.repo}` : '#';
       return `<li class="removed">
         <div class="repo-info"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(name)}</a><span class="badge warn">pending removal</span>
-          <div class="repo-meta">Removed from the list. It disappears from payloads.json on the next Action run.</div></div>
+          <div class="repo-meta">${esc(p.filename || '')} — removed from the list. It disappears from payloads.json on the next Action run.</div></div>
       </li>`;
     }).join('');
     list.innerHTML = removedHtml + viewOrdered().map((f) => {
       let title, badge, meta;
-      const p = payloadOf(f);
+      let sub = '';
+      const ps = payloadsOf(f);
+      // One payload with the classic id: the usual row. Otherwise list each published file.
+      const p = ps.length === 1 && String(ps[0].id).toLowerCase() === `${f.owner}-${f.repo}`.toLowerCase() ? ps[0] : null;
       const label = f.key ? `${f.owner}/${f.repo}` : f.name;
       if (f.key) {
         title = `<a href="https://github.com/${esc(f.owner)}/${esc(f.repo)}" target="_blank" rel="noopener">${esc(f.repo)}</a><span class="by">by <a href="https://github.com/${esc(f.owner)}" target="_blank" rel="noopener">${esc(f.owner)}</a></span>`;
-        badge = p ? `<span class="badge ok">v${esc(p.version)}</span>` : '<span class="badge warn">pending</span>';
-        meta = p
-          ? `${esc(p.filename)}${p.description ? ' — ' + esc(p.description) : ''}`
-          : 'Not in payloads.json yet (waiting for the Action, or no .elf/.bin release).';
+        if (!ps.length && waitsForChoice(f)) {
+          const z = zipIndex[f.key];
+          badge = '<span class="badge choose">choose files to activate</span>';
+          meta = `${esc(z.zip)} has ${(z.files || []).length} files. Click <b>Files</b> to choose which ones to activate.`;
+        } else if (!ps.length && zipSelectors(f).length) {
+          badge = '<span class="badge warn">reading zip…</span>';
+          meta = 'The Action is reading the .zip of the latest release. Then choose which files to activate.';
+        } else if (!ps.length) {
+          badge = '<span class="badge warn">pending</span>';
+          meta = 'Not in payloads.json yet (waiting for the Action, or no .elf/.bin release).';
+        } else if (p) {
+          badge = `<span class="badge ok">${esc(vLabel(p.version))}</span>`;
+          meta = `${esc(p.filename)}${p.description ? ' — ' + esc(p.description) : ''}`;
+        } else {
+          badge = `<span class="badge files">${ps.length} ${ps.length === 1 ? 'file' : 'files'}</span>`;
+          meta = esc(ps[0].description || '');
+          sub = `<ul class="subfiles">${ps.map((x) => `<li><span class="fname">${esc(x.filename)}</span> · ${esc(vLabel(x.version))}${
+            x.checksum ? ` · SHA-256 <button type="button" class="checksum" data-copy="${esc(x.checksum)}" title="${esc(x.checksum)} (click to copy)">${esc(x.checksum.slice(0, 12))}…</button>` : ''}</li>`).join('')}</ul>`;
+        }
       } else {
         title = `<a href="${esc(repoUrl())}/blob/${BRANCH}/${esc(f.path)}" target="_blank" rel="noopener">${esc(label)}</a>`;
         badge = '<span class="badge">manual file</span>';
@@ -648,8 +787,8 @@
       ].filter(Boolean).join(' · ');
       return `<li data-entry="${esc(f.entry)}">
         ${canDrag ? `<button class="drag-handle" type="button" aria-label="Move ${esc(label)} (drag, or use the arrow keys)" title="Drag to reorder">⋮⋮</button>` : ''}
-        <div class="repo-info">${title}${badge}<div class="repo-meta">${meta}</div>${dates ? `<div class="repo-dates">${dates}</div>` : ''}</div>
-        ${hasToken() ? `<button class="danger" data-remove="${esc(f.entry)}">Remove</button>` : ''}
+        <div class="repo-info">${title}${badge}<div class="repo-meta">${meta}</div>${sub}${dates ? `<div class="repo-dates">${dates}</div>` : ''}</div>
+        ${hasToken() ? `<div class="row-actions">${f.key ? `<button class="${!ps.length && waitsForChoice(f) ? 'attention' : 'ghost'} small" type="button" data-files="${esc(f.entry)}" title="Choose which files of the release to publish">Files</button>` : ''}<button class="danger" data-remove="${esc(f.entry)}">Remove</button></div>` : ''}
       </li>`;
     }).join('');
   }
@@ -814,7 +953,8 @@
       return;
     }
     try {
-      await Promise.all([fetchDir(), loadCatalog(), checkAction()]);
+      await Promise.all([fetchDir(), loadCatalog(), checkAction(), loadZipIndex()]);
+      await loadPendingSelectors();
       hideMsg(listMsg);
       renderList();
       guessMissingDates();
@@ -1011,16 +1151,31 @@
         gh(`/repos/${r.owner}/${r.repo}/releases/latest`).catch((e) => { if (e.status === 404) return null; throw e; }),
       ]);
       if (!release) return { label: info.full_name, status: 'err', text: 'No published release.' };
-      const asset = (release.assets || []).find((a) => EXT.test(a.name));
-      if (!asset) return { label: info.full_name, status: 'err', text: `Latest release (${esc(release.tag_name)}) has no .elf or .bin file.` };
+      const names = (release.assets || []).map((a) => a.name).filter((n) => EXT.test(n));
       const [owner, repo] = info.full_name.split('/');
       const key = `${owner}/${repo}`.toLowerCase();
+      if (!names.length) {
+        // Only .zip files: the Action reads the first one, then the user picks the files to activate.
+        const zip = (release.assets || []).map((a) => a.name).find((n) => /\.zip$/i.test(n));
+        if (!zip) return { label: info.full_name, status: 'err', text: `Latest release (${esc(release.tag_name)}) has no .elf, .bin or .zip file.` };
+        return {
+          label: info.full_name,
+          status: files.some((f) => f.key === key) ? 'dup' : 'ok',
+          repoRef: { owner, repo, key },
+          version: tagVersion(release.tag_name),
+          zip, zipPattern: selectorFor(zip, release.tag_name),
+          description: info.description || '',
+        };
+      }
+      const choices = names.length > 1 ? fileChoices(names, release.tag_name, null) : null;
       return {
         label: info.full_name,
         status: files.some((f) => f.key === key) ? 'dup' : 'ok',
         repoRef: { owner, repo, key },
-        version: String(release.tag_name || '').replace(/^[vV](?=\d)/, ''),
-        asset: asset.name,
+        version: tagVersion(release.tag_name),
+        tag: release.tag_name,
+        asset: names[0],
+        files: choices && choices.length > 1 ? choices : null,
         description: info.description || '',
       };
     } catch (e) {
@@ -1031,16 +1186,77 @@
   // ---------- Add modal ----------
   const plural = (n) => `${n} ${n === 1 ? 'repository' : 'repositories'}`;
 
+  // pending: { owner, repo, key, selectors (null = the release's only file), count }
   function syncPending() {
-    pending = lastResults.filter((x) => x.status === 'ok' && x.selected).map((x) => x.repoRef);
+    pending = lastResults.filter((x) => x.status === 'ok').map((x) => {
+      if (x.zip) return x.selected ? { ...x.repoRef, selectors: [`${x.zipPattern}/`], count: 1 } : null;
+      if (!x.files) return x.selected ? { ...x.repoRef, selectors: null, count: 1 } : null;
+      const sel = x.files.filter((c) => c.selected);
+      return sel.length ? { ...x.repoRef, selectors: sel.map((c) => c.pattern), count: sel.length } : null;
+    }).filter(Boolean);
   }
 
   function updateAddButton() {
     const n = pending.length;
+    const payloads = pending.reduce((t, x) => t + x.count, 0);
     const btn = $('addBtn');
-    btn.textContent = n ? `Add ${plural(n)}` : 'Add';
+    btn.textContent = !n ? 'Add' : payloads === n ? `Add ${plural(n)}`
+      : `Add ${payloads} payloads from ${plural(n)}`;
     btn.disabled = !n || !hasToken();
     if (n && !hasToken()) showMsg($('modalMsg'), 'info', 'Set your GitHub token first: <a href="#" data-open-token>open token settings</a>.');
+  }
+
+  // A release with several files: the repository, then one Add/Skip tag per file. `id` prefixes the
+  // checkboxes (data-pick="<id>:<file index>").
+  function groupHtml(id, label, version, meta, choices, note = '') {
+    const n = choices.filter((c) => c.selected).length;
+    const many = choices.length > 8;
+    return `<li class="group" data-group="${id}"><div class="group-head"><div class="repo-info"><b>${esc(label)}</b><span class="badge new">${esc(version)}</span>
+        <div class="repo-meta">${meta}</div></div><span class="count">${n} of ${choices.length} files</span></div>
+      ${note ? `<div class="group-note">${note}</div>` : ''}
+      ${many ? `<div class="files-tools"><input type="search" placeholder="Filter files…" data-filter="${id}" aria-label="Filter files">
+        <button type="button" class="linkish" data-all="${id}">Select all</button><button type="button" class="linkish" data-none="${id}">Select none</button></div>` : ''}
+      <ul class="files${many ? ' scroll' : ''}">${choices.map((c, j) => `<li class="to-add${c.selected ? '' : ' unchecked'}" data-name="${esc(c.name.toLowerCase())}"><label>
+        <input type="checkbox" data-pick="${id}:${j}"${c.selected ? ' checked' : ''} aria-label="Publish ${esc(c.name)}">
+        <div class="repo-info"><span class="fname">${esc(c.name)}</span><div class="repo-meta">${esc(vLabel(c.version))}</div></div>
+        <span class="pick" aria-hidden="true"></span></label></li>`).join('')}</ul></li>`;
+  }
+
+  // Shared by the Add and Files modals: Add/Skip tags, the filter and Select all/none.
+  function wireChoices(container, choicesOf, onChange) {
+    const setCount = (id) => {
+      const list = choicesOf(id);
+      const el = container.querySelector(`li[data-group="${id}"] .count`);
+      if (list && el) el.textContent = `${list.filter((c) => c.selected).length} of ${list.length} files`;
+    };
+    container.addEventListener('change', (ev) => {
+      const box = ev.target.closest('input[data-pick]');
+      if (!box || !box.dataset.pick.includes(':')) return;
+      const [id, j] = box.dataset.pick.split(':');
+      choicesOf(id)[Number(j)].selected = box.checked;
+      box.closest('li').classList.toggle('unchecked', !box.checked);
+      setCount(id);
+      onChange();
+    });
+    container.addEventListener('input', (ev) => {
+      const input = ev.target.closest('input[data-filter]');
+      if (!input) return;
+      const q = input.value.trim().toLowerCase();
+      for (const li of container.querySelectorAll(`li[data-group="${input.dataset.filter}"] ul.files > li`)) li.hidden = !!q && !li.dataset.name.includes(q);
+    });
+    container.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-all], button[data-none]');
+      if (!btn) return;
+      const id = btn.dataset.all || btn.dataset.none;
+      const on = !!btn.dataset.all;
+      for (const box of container.querySelectorAll(`li[data-group="${id}"] ul.files > li:not([hidden]) input[data-pick]`)) {
+        choicesOf(id)[Number(box.dataset.pick.split(':')[1])].selected = on;
+        box.checked = on;
+        box.closest('li').classList.toggle('unchecked', !on);
+      }
+      setCount(id);
+      onChange();
+    });
   }
 
   function renderResults() {
@@ -1054,10 +1270,13 @@
       if (x.status === 'dup') {
         return `<li class="fixed"><div class="repo-info"><b>${esc(x.label)}</b><span class="badge">already in the list</span></div><span class="pick off" title="Can't be added">Skip</span></li>`;
       }
+      if (x.files) return groupHtml(i, x.label, vLabel(x.version), esc(x.description || ''), x.files);
       return `<li class="to-add${x.selected ? '' : ' unchecked'}"><label>
         <input type="checkbox" data-pick="${i}"${x.selected ? ' checked' : ''} aria-label="Add ${esc(x.label)}">
-        <div class="repo-info"><b>${esc(x.label)}</b><span class="badge new">v${esc(x.version)}</span>
-          <div class="repo-meta">${esc(x.asset)}${x.description ? ' — ' + esc(x.description) : ''}</div></div>
+        <div class="repo-info"><b>${esc(x.label)}</b><span class="badge new">${esc(vLabel(x.version))}</span>
+          <div class="repo-meta">${x.zip
+            ? `${esc(x.zip)}: after it's added, the Action reads the .zip and you choose which files to activate.`
+            : `${esc(x.asset)}${x.description ? ' — ' + esc(x.description) : ''}`}</div></div>
         <span class="pick" aria-hidden="true"></span>
       </label></li>`;
     }).join('');
@@ -1065,9 +1284,10 @@
     updateAddButton();
   }
 
+  wireChoices($('preview'), (id) => (lastResults[Number(id)] || {}).files, () => { syncPending(); updateAddButton(); });
   $('preview').addEventListener('change', (ev) => {
     const box = ev.target.closest('input[data-pick]');
-    if (!box) return;
+    if (!box || box.dataset.pick.includes(':')) return;
     lastResults[Number(box.dataset.pick)].selected = box.checked;
     box.closest('li').classList.toggle('unchecked', !box.checked);
     syncPending();
@@ -1180,7 +1400,7 @@
       await commitFiles([
         ...list.map((p) => ({
           path: `${DIR}/${fileNameFor(p.owner, p.repo)}`,
-          content: `https://github.com/${p.owner}/${p.repo}\n`,
+          content: `https://github.com/${p.owner}/${p.repo}${p.selectors ? `#${p.selectors.join(',')}` : ''}\n`,
         })),
         { path: ORDER_PATH, content: order },
       ], message);
@@ -1193,6 +1413,113 @@
       showMsg($('modalMsg'), 'err', apiErrorText(e));
     }
   }
+
+  // ---------- Files modal: which files of a release are published ----------
+  let filesState = null;   // { f, path, sha, line, names, choices }
+
+  $('repoList').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-files]');
+    if (!btn) return;
+    const f = files.find((x) => x.entry === btn.dataset.files);
+    if (f) openFiles(f);
+  });
+
+  async function openFiles(f) {
+    const body = $('filesBody');
+    const msg = $('filesMsg');
+    filesState = null;
+    hideMsg(msg);
+    $('filesTitle').textContent = `Files from ${f.owner}/${f.repo}`;
+    $('saveFilesBtn').disabled = true;
+    body.innerHTML = '<p>Loading the latest release…</p>';
+    $('filesDialog').showModal();
+    try {
+      const [c, release] = await Promise.all([
+        gh(`/repos/${target.owner}/${target.repo}/contents/${contentsPath(f.path)}?ref=${BRANCH}`),
+        gh(`/repos/${f.owner}/${f.repo}/releases/latest`),
+      ]);
+      const line = b64decode(c.content).split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) || '';
+      const parsed = parseLine(line) || { selectors: [] };
+      const names = (release.assets || []).map((a) => a.name).filter((n) => EXT.test(n));
+      const zipSaved = parsed.selectors.filter((x) => x.includes('/'));
+      if (zipSaved.length || !names.length) {
+        await openZipFiles(f, line, release, zipSaved);
+        return;
+      }
+      const saved = parsed.selectors.length ? parsed.selectors : null;
+      const choices = fileChoices(names, release.tag_name, saved);
+      // Without a saved choice the Action publishes the first file only.
+      if (!saved) choices.forEach((x, j) => { x.selected = j === 0; });
+      filesState = { f, path: f.path, line, names, choices };
+      const note = saved && !choices.some((x) => x.selected)
+        ? 'None of the saved files are in the latest release anymore (renamed?). Pick them again.' : '';
+      body.innerHTML = `<ul class="results">${groupHtml('f', `${f.owner}/${f.repo}`, vLabel(tagVersion(release.tag_name)),
+        'Each active file is its own payload in the Payload Manager.', choices, note)}</ul>`;
+      $('saveFilesBtn').disabled = !hasToken();
+    } catch (e) {
+      body.innerHTML = '';
+      showMsg(msg, 'err', e.status === 404 ? 'This GitHub repository has no published release.' : apiErrorText(e));
+    }
+  }
+
+  // Files inside a .zip: listed by the Action in the extracted-payloads release.
+  async function openZipFiles(f, line, release, zipSaved) {
+    const body = $('filesBody');
+    const msg = $('filesMsg');
+    await loadZipIndex();
+    const z = zipIndex[f.key];
+    const zipName = z ? z.zip : ((release.assets || []).map((a) => a.name).find((n) => /\.zip$/i.test(n)) || '');
+    if (!zipName) { body.innerHTML = ''; showMsg(msg, 'err', `The latest release (${esc(release.tag_name)}) has no .elf, .bin or .zip file.`); return; }
+    if (!z || !(z.files || []).length) {
+      body.innerHTML = '';
+      showMsg(msg, 'info', z ? `${esc(zipName)} has no .elf or .bin file.`
+        : `The Action hasn't read <span class="mono">${esc(zipName)}</span> yet. Try again in a minute or two.`);
+      return;
+    }
+    const zp = zipSaved.length ? zipSaved[0].split('/')[0] : selectorFor(zipName, z.tag || release.tag_name);
+    const saved = zipSaved.filter((x) => x.split('/')[1]);
+    const choices = fileChoices(z.files, z.tag || release.tag_name, saved, `${zp}/`);
+    filesState = { f, path: f.path, line, zip: zp, choices };
+    const others = (z.others || []).length
+      ? `This .zip also has other files (${z.others.slice(0, 6).map(esc).join(', ')}${z.others.length > 6 ? '…' : ''}). Only the active .elf/.bin files go to the PS5, so a payload that needs those files may not work.` : '';
+    body.innerHTML = `<ul class="results">${groupHtml('f', `${f.owner}/${f.repo}`, vLabel(tagVersion(z.tag || release.tag_name)),
+      `From <span class="mono">${esc(zipName)}</span>. Each active file is its own payload in the Payload Manager.`, choices, others)}</ul>`;
+    $('saveFilesBtn').disabled = !hasToken();
+  }
+
+  wireChoices($('filesBody'), () => (filesState || {}).choices, () => {
+    // A .zip can be left with no active file (it stays listed); otherwise use Remove instead.
+    $('saveFilesBtn').disabled = !filesState.zip && !filesState.choices.some((x) => x.selected);
+  });
+  $('closeFilesBtn').addEventListener('click', () => $('filesDialog').close());
+  $('filesDialog').addEventListener('close', () => { filesState = null; $('filesBody').innerHTML = ''; hideMsg($('filesMsg')); });
+
+  $('saveFilesBtn').addEventListener('click', async () => {
+    const st = filesState;
+    if (!st) return;
+    const sel = st.choices.filter((x) => x.selected);
+    if (!sel.length && !st.zip) return;
+    const btn = $('saveFilesBtn');
+    const { f } = st;
+    // A release with a single file needs no choice; otherwise list the chosen ones after "#".
+    // A .zip with no active file keeps "<zip pattern>/" so the Action still lists its contents.
+    const patterns = st.zip ? (sel.length ? sel.map((x) => x.pattern) : [`${st.zip}/`])
+      : st.names.length > 1 ? sel.map((x) => x.pattern) : [];
+    const content = `https://github.com/${f.owner}/${f.repo}${patterns.length ? `#${patterns.join(',')}` : ''}\n`;
+    if (content.trim() === st.line) { $('filesDialog').close(); return; }
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      await commitFiles([{ path: st.path, content }], `Choose files for ${f.owner}/${f.repo}${sel.length ? `\n\n${sel.map((x) => `- ${x.name}`).join('\n')}` : ''}`);
+      $('filesDialog').close();
+      showMsg($('listMsg'), 'ok', `Saved the files for <b>${esc(f.owner)}/${esc(f.repo)}</b>. The <a href="${esc(repoUrl())}/actions" target="_blank" rel="noopener">GitHub Action</a> will update payloads.json shortly.`);
+      scheduleAutoRefresh(true);
+    } catch (e) {
+      showMsg($('filesMsg'), 'err', apiErrorText(e));
+    } finally {
+      btn.textContent = 'Save';
+      btn.disabled = false;
+    }
+  });
 
   // ---------- Confirmation modal ----------
   function confirmModal({ title, message, confirmLabel = 'Confirm', danger = false }) {
@@ -1211,7 +1538,7 @@
   }
 
   // Clicking the dark backdrop closes a modal.
-  for (const id of ['confirmDialog', 'addDialog', 'tokenDialog']) {
+  for (const id of ['confirmDialog', 'addDialog', 'tokenDialog', 'filesDialog']) {
     $(id).addEventListener('click', (ev) => {
       const d = ev.currentTarget;
       if (ev.target !== d) return;

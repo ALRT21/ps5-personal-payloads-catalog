@@ -33,9 +33,27 @@ You never edit `payloads.json` yourself. It is filled in automatically with each
 
 Click **+ Add**, paste one or more GitHub repository URLs (one per line), click **Check**, then **Add**. All of them are saved in a single commit. The page needs a saved [GitHub token](#github-token); without one it is read-only.
 
+### Releases with several files
+
+Some releases ship more than one `.elf`/`.bin` file (separate tools, variants of the same payload, or a mirror of many payloads). After **Check**, pick the files you want with their **Add**/**Skip** tags; each one becomes its own payload in the Payload Manager. To change the choice later, click **Files** next to the GitHub repository in the list.
+
+Each file gets its own version (from its file name when it has one, otherwise from the release), and a new release that leaves a file unchanged doesn't offer it as an update.
+
+### Releases that only ship a `.zip`
+
+The Payload Manager can only download a file by its URL, so files inside a `.zip` need some extra steps:
+
+1. Add the GitHub repository as usual. It shows **reading zip…** while the Action reads the `.zip`.
+2. It then shows **choose files to activate**. Click **Files** and activate the ones you want (for example, one or more variants of the same payload).
+3. The Action extracts the active files, checks them against the `.zip`'s `SHA256SUMS` file when there is one, and uploads them to a release named **Extracted payloads** in your fork, which is where the Payload Manager downloads them from. Don't edit or delete that release: the Action keeps it up to date and removes files no payload uses anymore.
+
+Only the `.elf`/`.bin` files go to the PS5. If the `.zip` has other files the payload needs (configs, assets), the **Files** window warns you.
+
 ### Manually
 
 Create a file in the `repos/` folder (for example `owner__repo.txt`) containing the GitHub repository URL, `https://github.com/owner/repo`. A single file can also list several GitHub repositories, one per line. Commit to `main` and the Action updates `payloads.json`.
+
+To publish several files of a release, add them after `#`, separated by commas. `*` stands for any text, such as the version: `https://github.com/owner/repo#tool_*.elf,helper.elf`. Without that, only the release's first `.elf`/`.bin` is published. Files inside a `.zip` are written as `zip/file`, for example `#fan-target*.zip/fan_target_70c.elf`.
 
 Either way, the new payload shows up within a few minutes. The GitHub repository needs a release with a `.elf` or `.bin` file. If payloads stay **pending** (or **pending removal**), the Action isn't running: the page shows a warning at the top when it is disabled or its last run failed.
 
