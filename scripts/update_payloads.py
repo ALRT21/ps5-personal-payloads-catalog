@@ -82,6 +82,21 @@ def slug(text: str) -> str:
     return re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9._-]+", "-", text.lower())).strip("-.")
 
 
+def display_name(name: str, filename: str) -> str:
+    """The Payload Manager takes anything after _ - . or a space followed by a digit in the file name
+    as a version (fan_target_80c.elf -> "80c") and cuts it off the end of the name in its list, so
+    fan_target_70c and fan_target_80c would both show as "fan_target". Keep it as "fan_target (80c)"."""
+    stem = re.sub(r"\.(elf|bin)$", "", filename, flags=re.I)
+    m = re.search(r"[_\s.-](v?\d+[\d.a-z-]*)", stem, re.I)
+    if not m:
+        return name
+    bare = re.sub(r"^v", "", m.group(1), flags=re.I)
+    cut = re.search(rf"[\s_.-]+v?{re.escape(bare)}$", name, re.I)
+    if not cut or not name[:cut.start()].strip():
+        return name
+    return f"{name[:cut.start()].strip()} ({name[cut.start():].lstrip(' _.-')})"
+
+
 def star_version(match: re.Match | None) -> str:
     """The text * matched, when it looks like a version ("v1.2" -> "1.2"); "" otherwise."""
     star = match.group(1) if match and match.groups() else ""
@@ -355,7 +370,7 @@ def build_entries(owner: str, repo: str, selectors: list[str], previous: dict[st
             continue
         entry = {
             "id": entry_id,
-            "name": name,
+            "name": display_name(name, asset["name"]),
             "description": (info.get("description") or "").strip(),
             "filename": asset["name"],
             "version": version,

@@ -370,7 +370,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.5.0';
+  const APP_VERSION = '1.5.1';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -730,7 +730,9 @@
     const unknownFiles = files.some((f) => f.keys === null);
     const removed = unknownFiles ? [] : Object.values(catalog).filter((p) => !tracked.has((payloadRef(p) || {}).key));
     // A .zip whose contents are listed but with no file chosen yet waits for the user, not the Action.
-    const waitsForChoice = (f) => zipSelectors(f).length && zipIndex[f.key];
+    // Once files are chosen, it waits for the Action again (and the list keeps refreshing).
+    const zipOnlyListed = (f) => zipSelectors(f).length && zipSelectors(f).every((x) => x.endsWith('/'));
+    const waitsForChoice = (f) => zipOnlyListed(f) && zipIndex[f.key];
     hasPendingItems = removed.length > 0 || files.some((f) => f.key && !payloadsOf(f).length && !waitsForChoice(f));
     renderOrderUi();
 
@@ -760,6 +762,9 @@
           const z = zipIndex[f.key];
           badge = '<span class="badge choose">choose files to activate</span>';
           meta = `${esc(z.zip)} has ${(z.files || []).length} files. Click <b>Files</b> to choose which ones to activate.`;
+        } else if (!ps.length && zipSelectors(f).length && !zipOnlyListed(f)) {
+          badge = '<span class="badge warn">activating…</span>';
+          meta = 'The Action is extracting the chosen files from the .zip. It takes a minute or two.';
         } else if (!ps.length && zipSelectors(f).length) {
           badge = '<span class="badge warn">reading zip…</span>';
           meta = 'The Action is reading the .zip of the latest release. Then choose which files to activate.';
