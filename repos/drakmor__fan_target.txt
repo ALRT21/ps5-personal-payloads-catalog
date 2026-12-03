@@ -1,1 +1,0 @@
-https://github.com/drakmor/fan_target#fan-target.zip/fan_target_80c.elf,fan-target.zip/fan_target_85c.elf
