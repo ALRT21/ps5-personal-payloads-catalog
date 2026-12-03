@@ -2,19 +2,6 @@
   "name": "Personal Repository",
   "payloads": [
     {
-      "id": "porhe911-app-title",
-      "name": "App-Title",
-      "description": "Standalone PS5 ELF payload for game and application title IDs, configurable placement and colours, and a Media settings shortcut.",
-      "filename": "App_Title_v0.2.17.elf",
-      "version": "0.2.17",
-      "url": "https://github.com/porhe911/App-Title/releases/download/v0.2.17/App_Title_v0.2.17.elf",
-      "author": "porhe911",
-      "source": "https://github.com/porhe911/App-Title",
-      "last_update": "2026-11-25",
-      "checksum": "b16392c6f53398f053bddf01026bde723aff46fe285e7ca616a819de4dc2f7cf",
-      "details_url": "https://raw.githubusercontent.com/porhe911/App-Title/main/README.md"
-    },
-    {
       "id": "tsuramatsu1-apr-emu-updater",
       "name": "apr-emu-updater",
       "description": "PS5 payload that keeps APR Emu up to date on installed titles, from a web interface on the console.",
