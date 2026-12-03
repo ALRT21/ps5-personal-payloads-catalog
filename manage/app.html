@@ -127,6 +127,10 @@
   #repoList .subfiles .fname { font-family: var(--mono); color: var(--text); font-size: .8rem; }
   #repoList .row-actions { display: flex; gap: 8px; align-items: center; flex: none; }
   .badge.files { color: var(--muted); }
+  #repoList button.files-toggle { font: inherit; font-size: .72rem; line-height: 1.4; padding: 1px 8px; border-radius: 999px; background: transparent; border: 1px solid var(--border); color: var(--muted); cursor: pointer; margin-left: 8px; vertical-align: 1px; }
+  #repoList button.files-toggle:hover { color: var(--text); border-color: var(--muted); }
+  #repoList button.files-toggle .chev { display: inline-block; margin-left: 4px; transition: transform .15s; }
+  #repoList button.files-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
   .badge.err { color: var(--err); border-color: rgba(239, 68, 68, .4); }
   input[readonly] { font-family: var(--mono); font-size: .9rem; }
   button {
@@ -370,7 +374,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.5.1';
+  const APP_VERSION = '1.5.2';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -534,6 +538,7 @@
   // "extracted-payloads" release: { "owner/repo": { tag, zip, files, others } }.
   let zipIndex = {};
   const HOST_TAG = 'extracted-payloads';
+  const expandedFiles = new Set();   // repo keys whose file list is open in the list
   const selectorCache = new Map();   // "path@sha" -> file patterns saved in that repos/*.txt
   const zipSelectors = (f) => (f.selectors || []).filter((x) => x.includes('/'));
 
@@ -775,9 +780,10 @@
           badge = `<span class="badge ok">${esc(vLabel(p.version))}</span>`;
           meta = `${esc(p.filename)}${p.description ? ' — ' + esc(p.description) : ''}`;
         } else {
-          badge = `<span class="badge files">${ps.length} ${ps.length === 1 ? 'file' : 'files'}</span>`;
+          const open = expandedFiles.has(f.key);
+          badge = `<button type="button" class="files-toggle" data-expand="${esc(f.key)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} the files">${ps.length} ${ps.length === 1 ? 'file' : 'files'}<span class="chev" aria-hidden="true">▸</span></button>`;
           meta = esc(ps[0].description || '');
-          sub = `<ul class="subfiles">${ps.map((x) => `<li><span class="fname">${esc(x.filename)}</span> · ${esc(vLabel(x.version))}${
+          sub = `<ul class="subfiles"${open ? '' : ' hidden'}>${ps.map((x) => `<li><span class="fname">${esc(x.filename)}</span> · ${esc(vLabel(x.version))}${
             x.checksum ? ` · SHA-256 <button type="button" class="checksum" data-copy="${esc(x.checksum)}" title="${esc(x.checksum)} (click to copy)">${esc(x.checksum.slice(0, 12))}…</button>` : ''}</li>`).join('')}</ul>`;
         }
       } else {
@@ -797,6 +803,19 @@
       </li>`;
     }).join('');
   }
+
+  // "N files": the list of published files is collapsed by default, so every row has the same height.
+  // What's open is kept across re-renders (auto refresh) for this page load.
+  $('repoList').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-expand]');
+    if (!btn) return;
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    if (open) expandedFiles.add(btn.dataset.expand); else expandedFiles.delete(btn.dataset.expand);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.title = `${open ? 'Hide' : 'Show'} the files`;
+    const ul = btn.closest('.repo-info').querySelector('.subfiles');
+    if (ul) ul.hidden = !open;
+  });
 
   // Checksum: shows the start of the SHA-256, the full value is in the tooltip and copied on click.
   $('repoList').addEventListener('click', async (ev) => {
