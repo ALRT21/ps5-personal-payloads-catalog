@@ -399,7 +399,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.6.1';
+  const APP_VERSION = '1.6.2';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
@@ -772,13 +772,21 @@
       list.innerHTML = '<li class="empty">No repositories tracked yet.</li>';
       return;
     }
-    const removedHtml = removed.map((p) => {
+    // One row per removed GitHub repository, even when it published several files.
+    const removedGroups = new Map();
+    for (const p of removed) {
       const r = payloadRef(p);
+      const k = r ? r.key : `id:${p.id}`;
+      if (!removedGroups.has(k)) removedGroups.set(k, { r, p, files: [] });
+      if (p.filename) removedGroups.get(k).files.push(p.filename);
+    }
+    const removedHtml = [...removedGroups.values()].map(({ r, p, files }) => {
       const name = r ? `${r.owner}/${r.repo}` : (p.name || p.id);
       const href = r ? `https://github.com/${r.owner}/${r.repo}` : '#';
+      const what = files.length > 2 ? `${files.length} files` : files.join(', ');
       return `<li class="removed">
         <div class="repo-info"><a href="${esc(href)}" target="_blank" rel="noopener">${esc(name)}</a><span class="badge warn">pending removal</span>
-          <div class="repo-meta">${esc(p.filename || '')} — removed from the list. It disappears from payloads.json on the next Action run.</div></div>
+          <div class="repo-meta">${what ? esc(what) + ' — ' : ''}removed from the list. ${files.length > 1 ? 'They disappear' : 'It disappears'} from payloads.json on the next Action run.</div></div>
       </li>`;
     }).join('');
     list.innerHTML = removedHtml + viewOrdered().map((f) => {
