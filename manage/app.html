@@ -6,18 +6,18 @@
 <title>PS5 Personal Payloads Catalog</title>
 <style>
   :root {
-    --bg: #0d1017;
-    --panel: #151a23;
-    --panel-2: #1c2330;
-    --border: #2a3342;
-    --text: #e6e9ef;
-    --muted: #8b95a7;
-    --accent: #3b82f6;
-    --accent-2: #2563eb;
+    --bg: #08090c;
+    --panel: #101217;
+    --panel-2: #161922;
+    --border: #23262f;
+    --text: #f1f3f6;
+    --muted: #7d8594;
+    --accent: #0070d1;
+    --accent-2: #005fb3;
     --ok: #22c55e;
     --warn: #f59e0b;
     --err: #ef4444;
-    --radius: 10px;
+    --radius: 4px;
     --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; }
@@ -246,6 +246,22 @@
   label.choice input { margin-top: 4px; accent-color: var(--accent); }
   label.choice span { color: var(--muted); }
   label.choice b { color: var(--text); }
+  /* Look: dark console style, PlayStation blue, square-ish corners, small caps section titles. */
+  body { font-size: 14px; }
+  header h1 { font-size: 1.35rem; letter-spacing: -.01em; }
+  section h2 { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+  section h2 #repoCount { color: var(--text); }
+  section h2 .sort-by, section h2 button { text-transform: none; letter-spacing: normal; }
+  button { border-radius: 4px; letter-spacing: .01em; }
+  button.small, button.danger { padding: 5px 11px; font-size: .8rem; }
+  input, textarea { border-radius: 4px; }
+  .badge { border-radius: 3px; font-size: .7rem; }
+  #repoList li:not(.removed) .repo-info > a:first-child { font-weight: 600; color: var(--text); text-decoration: none; }
+  #repoList li:not(.removed) .repo-info > a:first-child:hover { color: var(--accent); }
+  ul.results li.to-add .pick, ul.results .pick.off, #repoList button.files-toggle { border-radius: 3px; }
+  #repoList li { border-top-color: #1b1e26; }
+  #urlCard input { border-radius: 4px 0 0 4px; }
+  #urlCard #copyBtn { border-radius: 0 4px 4px 0; }
 </style>
 </head>
 <body>
@@ -378,7 +394,7 @@
 <script>
 (() => {
   // Bump on every release (moving the v1 tag) so people can tell which code their page runs.
-  const APP_VERSION = '1.5.3';
+  const APP_VERSION = '1.6.0';
   const WORKFLOW = 'update.yml';
   const API = 'https://api.github.com';
   const DIR = 'repos';
