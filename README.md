@@ -25,7 +25,7 @@ That's it. New releases now show up in the Payload Manager on their own.
 - Every 6 hours, and whenever `repos/` changes, a GitHub Action checks the latest release of each one, takes its `.elf` or `.bin` file and rebuilds `payloads.json`.
 - GitHub Pages serves `payloads.json` and the management page.
 
-You never edit `payloads.json` yourself. It is filled in automatically with each GitHub repository's information: name, description, file name, version and download link from its latest release.
+You never edit `payloads.json` yourself. It is filled in automatically with each GitHub repository's information: name, description, author, file name, version, release date, download link, SHA-256 checksum (so the Payload Manager can verify the download) and a link to its README.
 
 ## Adding payloads
 

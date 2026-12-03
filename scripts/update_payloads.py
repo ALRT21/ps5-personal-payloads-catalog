@@ -2,8 +2,8 @@
 """Build payloads.json (PS5 Payload Manager format) from the repos/ folder.
 
 For each repository listed in repos/*.txt (one per line), query the GitHub API
-(/repos/{owner}/{repo} and /repos/{owner}/{repo}/releases/latest), take the
-first asset ending in .elf or .bin and build the catalog entry.
+(/repos/{owner}/{repo}, /releases/latest and /readme), take the first asset
+ending in .elf or .bin and build the catalog entry.
 
 Payloads follow the custom order saved in repos/order.json by the management
 page; anything not listed there goes last, in file name order.
@@ -90,16 +90,40 @@ def build_entry(owner: str, repo: str) -> dict | None:
     version = re.sub(r"^[vV](?=\d)", "", tag) or tag
     full_owner, full_repo = info["full_name"].split("/", 1)
 
-    return {
+    entry = {
         "id": f"{full_owner}-{full_repo}".lower(),
         "name": info.get("name") or full_repo,
         "description": (info.get("description") or "").strip(),
         "filename": asset["name"],
         "version": version,
         "url": asset["browser_download_url"],
-        # Not used by the Payload Manager: lets the management page sort by release date.
-        "released": release.get("published_at") or "",
+        "author": full_owner,
+        "source": info.get("html_url") or f"https://github.com/{full_owner}/{full_repo}",
     }
+    # Release day (ISO date): the Payload Manager's tie-breaker when versions compare equal.
+    published = release.get("published_at") or ""
+    if re.match(r"^\d{4}-\d{2}-\d{2}", published):
+        entry["last_update"] = published[:10]
+    # SHA-256 of the file, which GitHub only computes for assets uploaded since mid-2025.
+    # The Payload Manager rejects the whole entry on a malformed value, so only add a valid one.
+    digest = asset.get("digest") or ""
+    if digest.lower().startswith("sha256:") and re.fullmatch(r"[0-9a-fA-F]{64}", digest[7:]):
+        entry["checksum"] = digest[7:].lower()
+    readme = get_readme_url(owner, repo)
+    if readme:
+        entry["details_url"] = readme
+    return entry
+
+
+def get_readme_url(owner: str, repo: str) -> str:
+    """Raw URL of the repository README, shown by the Payload Manager ("" if there is none)."""
+    try:
+        return gh_get(f"/repos/{owner}/{repo}/readme").get("download_url") or ""
+    except NotFound:
+        return ""
+    except Exception as e:  # the README is optional: never drop the payload because of it
+        print(f"::warning::{owner}/{repo}: could not get the README ({e})")
+        return ""
 
 
 def load_previous() -> dict[str, dict]:
