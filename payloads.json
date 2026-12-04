@@ -136,12 +136,12 @@
       "name": "VI-Patch",
       "description": "VI patches for PS5",
       "filename": "vi-patch.elf",
-      "version": "1.9.2",
-      "url": "https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.2/vi-patch.elf",
+      "version": "1.9.3",
+      "url": "https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.3/vi-patch.elf",
       "author": "ZiZc3",
       "source": "https://github.com/ZiZc3/VI-Patch",
-      "last_update": "2026-12-03",
-      "checksum": "5b03645fd5d0e152eca5b7cb4bb81b2ab3fa55af9f99ce4ed5082aeacc97ad05",
+      "last_update": "2026-12-04",
+      "checksum": "58eeca5798b58d480a256283c4814877fc721faddb09ea8dcdd4e72c6778785a",
       "details_url": "https://raw.githubusercontent.com/ZiZc3/VI-Patch/main/README.md"
     },
     {
