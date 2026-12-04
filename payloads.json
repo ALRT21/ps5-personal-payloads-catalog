@@ -80,6 +80,32 @@
       "details_url": "https://raw.githubusercontent.com/atreus04-GG/ps5tailscale/main/README.md"
     },
     {
+      "id": "drakmor-fan_target-fan_target_70c",
+      "name": "fan_target (70c)",
+      "description": "PS5 fan controller",
+      "filename": "fan_target_70c.elf",
+      "version": "0.1",
+      "url": "https://github.com/ALRT21/ps5-personal-payloads-catalog/releases/download/extracted-payloads/drakmor__fan_target__a9ad85021237__fan_target_70c.elf",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/fan_target",
+      "last_update": "2026-08-04",
+      "checksum": "a9ad8502123799d58f8ddd9882d842f524c4ecc3ea6743a73c6dcdffd0bf30e0",
+      "details_url": "https://raw.githubusercontent.com/drakmor/fan_target/main/README.md"
+    },
+    {
+      "id": "drakmor-fan_target-fan_target_75c",
+      "name": "fan_target (75c)",
+      "description": "PS5 fan controller",
+      "filename": "fan_target_75c.elf",
+      "version": "0.1",
+      "url": "https://github.com/ALRT21/ps5-personal-payloads-catalog/releases/download/extracted-payloads/drakmor__fan_target__4b52e09c48eb__fan_target_75c.elf",
+      "author": "drakmor",
+      "source": "https://github.com/drakmor/fan_target",
+      "last_update": "2026-08-04",
+      "checksum": "4b52e09c48ebed1f369221c290e8ec4a9fdb2a477b7b7f44a1b8646958d9f69b",
+      "details_url": "https://raw.githubusercontent.com/drakmor/fan_target/main/README.md"
+    },
+    {
       "id": "drakmor-fan_target-fan_target_80c",
       "name": "fan_target (80c)",
       "description": "PS5 fan controller",
