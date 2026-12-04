@@ -156,6 +156,19 @@
       "last_update": "2026-12-03",
       "checksum": "5eec7e41b02d955b07a0c2c146a424a6ba47f5770d4c8f8e2ed782cbdfada04b",
       "details_url": "https://raw.githubusercontent.com/Lilpez/LPZ-Framegen/main/README.md"
+    },
+    {
+      "id": "xxbneutzernamexx-ps5-cleanup",
+      "name": "PS5-Cleanup",
+      "description": "Clean up a jailbroken PS5 like new, no reinstall.",
+      "filename": "ps5cleanup_v1.4.elf",
+      "version": "1.4",
+      "url": "https://github.com/xXBneutzerNameXx/PS5-Cleanup/releases/download/v1.4/ps5cleanup_v1.4.elf",
+      "author": "xXBneutzerNameXx",
+      "source": "https://github.com/xXBneutzerNameXx/PS5-Cleanup",
+      "last_update": "2026-11-28",
+      "checksum": "b696f850b31dabd63b3942327a58c0ca65056bda8b3fe74c695e1792f80cb114",
+      "details_url": "https://raw.githubusercontent.com/xXBneutzerNameXx/PS5-Cleanup/main/README.md"
     }
   ]
 }
