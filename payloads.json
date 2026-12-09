@@ -156,6 +156,19 @@
       "last_update": "2026-12-08",
       "checksum": "87f1f738122a23fc37b543da516c816c67ddd1788959be7d8dcc67bf00b6e0fa",
       "details_url": "https://raw.githubusercontent.com/Lilpez/LPZ-Framegen/main/README.md"
+    },
+    {
+      "id": "elripalda-recompstore",
+      "name": "RecompStore",
+      "description": "RecompStore: the free homebrew app store for jailbroken PS5. Installs and updates recompiled game ports, emulators, apps and tools from the console. Bring your own disc.",
+      "filename": "RecompStore-Installer.elf",
+      "version": "3.0.0",
+      "url": "https://github.com/elripalda/RecompStore/releases/download/v3.0.0/RecompStore-Installer.elf",
+      "author": "elripalda",
+      "source": "https://github.com/elripalda/RecompStore",
+      "last_update": "2026-11-30",
+      "checksum": "daa791f5cec0db4f259f30f5d8f951619deaf029acf5a656c1786d8427b35345",
+      "details_url": "https://raw.githubusercontent.com/elripalda/RecompStore/main/README.md"
     }
   ]
 }
