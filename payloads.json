@@ -169,6 +169,45 @@
       "last_update": "2026-11-30",
       "checksum": "daa791f5cec0db4f259f30f5d8f951619deaf029acf5a656c1786d8427b35345",
       "details_url": "https://raw.githubusercontent.com/elripalda/RecompStore/main/README.md"
+    },
+    {
+      "id": "swordpdf-ps5-mvfg-auto-mvfg120",
+      "name": "auto-mvfg120",
+      "description": "Frame generation for PS5 games on a jailbroken PS5 or PS5 Pro: 30 → 60 and 40 → 120 fps, with an in-game menu",
+      "filename": "auto-mvfg120.elf",
+      "version": "0.9",
+      "url": "https://github.com/Swordpdf/ps5-mvfg/releases/download/v0.9/auto-mvfg120.elf",
+      "author": "Swordpdf",
+      "source": "https://github.com/Swordpdf/ps5-mvfg",
+      "last_update": "2026-12-04",
+      "checksum": "b951778e8807ce9f00bb077ce418446aa9c10b4f4e3f8f6ddc8b99704ecd514e",
+      "details_url": "https://raw.githubusercontent.com/Swordpdf/ps5-mvfg/main/README.md"
+    },
+    {
+      "id": "swordpdf-ps5-mvfg-fwprobe",
+      "name": "fwprobe",
+      "description": "Frame generation for PS5 games on a jailbroken PS5 or PS5 Pro: 30 → 60 and 40 → 120 fps, with an in-game menu",
+      "filename": "fwprobe.elf",
+      "version": "0.9",
+      "url": "https://github.com/Swordpdf/ps5-mvfg/releases/download/v0.9/fwprobe.elf",
+      "author": "Swordpdf",
+      "source": "https://github.com/Swordpdf/ps5-mvfg",
+      "last_update": "2026-12-04",
+      "checksum": "69b754e7c988f09a32b1cc53861460e375e034a3ec37cee9594d0b2173e64e58",
+      "details_url": "https://raw.githubusercontent.com/Swordpdf/ps5-mvfg/main/README.md"
+    },
+    {
+      "id": "swordpdf-ps5-mvfg-mvfg120",
+      "name": "mvfg120",
+      "description": "Frame generation for PS5 games on a jailbroken PS5 or PS5 Pro: 30 → 60 and 40 → 120 fps, with an in-game menu",
+      "filename": "mvfg120.elf",
+      "version": "0.9",
+      "url": "https://github.com/Swordpdf/ps5-mvfg/releases/download/v0.9/mvfg120.elf",
+      "author": "Swordpdf",
+      "source": "https://github.com/Swordpdf/ps5-mvfg",
+      "last_update": "2026-12-04",
+      "checksum": "9ea7dc8d72bfd69d8af258e4e6bc70401ab44d97318438b01f9c64a8f011ffb0",
+      "details_url": "https://raw.githubusercontent.com/Swordpdf/ps5-mvfg/main/README.md"
     }
   ]
 }
