@@ -162,12 +162,12 @@
       "name": "RecompStore",
       "description": "RecompStore: the free homebrew app store for jailbroken PS5. Installs and updates recompiled game ports, emulators, apps and tools from the console. Bring your own disc.",
       "filename": "RecompStore-Installer.elf",
-      "version": "4.0.0",
-      "url": "https://github.com/elripalda/RecompStore/releases/download/v4.0.0/RecompStore-Installer.elf",
+      "version": "4.0.1",
+      "url": "https://github.com/elripalda/RecompStore/releases/download/v4.0.1/RecompStore-Installer.elf",
       "author": "elripalda",
       "source": "https://github.com/elripalda/RecompStore",
-      "last_update": "2026-12-23",
-      "checksum": "303147da8ba5483538c870b206cfe0bf4cb0c82974a5afc88e630f614cd42745",
+      "last_update": "2026-12-26",
+      "checksum": "d08a3375eff2996525dc0ab89a21bee605d479c640d9a3780998a91d995c9a09",
       "details_url": "https://raw.githubusercontent.com/elripalda/RecompStore/main/README.md"
     }
   ]
