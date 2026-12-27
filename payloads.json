@@ -45,12 +45,12 @@
       "name": "ProsperoMgr",
       "description": "All-In-One manager for your PS5!",
       "filename": "ProsperoMgr.elf",
-      "version": "1.2.1",
-      "url": "https://github.com/notmaj0r/ProsperoMgr/releases/download/v1.2.1/ProsperoMgr.elf",
+      "version": "1.2.2",
+      "url": "https://github.com/notmaj0r/ProsperoMgr/releases/download/v1.2.2/ProsperoMgr.elf",
       "author": "notmaj0r",
       "source": "https://github.com/notmaj0r/ProsperoMgr",
-      "last_update": "2026-11-15",
-      "checksum": "f9240e53ac5f035b36fb6eca2845dd49827eddfb133d1bbb2810b1a025db9c5b",
+      "last_update": "2026-12-27",
+      "checksum": "642e132dbd4323a259a42278d32fd4f6ff8d3d74058b339ac689b5df998fb1b1",
       "details_url": "https://raw.githubusercontent.com/notmaj0r/ProsperoMgr/main/README.md"
     },
     {
